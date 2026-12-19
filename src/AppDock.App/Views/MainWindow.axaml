@@ -1,0 +1,775 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ctrl="using:AppDock.App.Controls"
+        xmlns:conv="using:AppDock.App.Converters"
+        xmlns:views="using:AppDock.App.Views"
+        xmlns:modals="using:AppDock.App.Views.Modals"
+        x:Class="AppDock.App.Views.MainWindow"
+        Title="AppDock"
+        Icon="avares://AppDock/Assets/icon.ico"
+        Width="1240"
+        Height="780"
+        MinWidth="860"
+        MinHeight="560"
+        ExtendClientAreaToDecorationsHint="True"
+        ExtendClientAreaTitleBarHeightHint="-1"
+        WindowDecorations="BorderOnly"
+        DragDrop.AllowDrop="True"
+        Background="{StaticResource BgBaseBrush}">
+
+  <Grid>
+    <!-- Shell Utama Gaya Zed.dev -->
+    <Border BorderBrush="{StaticResource BorderMainBrush}" BorderThickness="1">
+      <Grid RowDefinitions="36,*,Auto,26">
+
+        <!-- ==================== ROW 0: CUSTOM FRAMELESS TITLEBAR ==================== -->
+        <Border Grid.Row="0"
+                Background="{StaticResource BgPanelBrush}"
+                BorderBrush="{StaticResource BorderSubtleBrush}"
+                BorderThickness="0,0,0,1"
+                PointerPressed="OnTitleBarPointerPressed"
+                DoubleTapped="OnTitleBarDoubleTapped">
+          <Grid ColumnDefinitions="Auto,*,Auto">
+
+            <!-- Kiri: Sidebar Toggle + App Icon + Brand + Version -->
+            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6" Margin="6,0,0,0" VerticalAlignment="Center">
+              <Button Classes="btn-icon"
+                      ToolTip.Tip="Toggle Sidebar (Ctrl+B)"
+                      Command="{Binding ToggleSidebarCommand}">
+                <ctrl:SvgIcon IconName="panel-left" Width="14" Height="14" Foreground="{StaticResource TextSecondaryBrush}" />
+              </Button>
+
+              <Image Source="avares://AppDock/Assets/appicon.png" Width="18" Height="18" VerticalAlignment="Center" Margin="2,0,0,0" />
+              <TextBlock Text="AppDock" FontSize="12.5" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
+              <Border Background="{StaticResource AccentBlueSoftBrush}"
+                      BorderBrush="{StaticResource AccentBlueBrush}"
+                      BorderThickness="1"
+                      CornerRadius="4"
+                      Padding="5,1"
+                      VerticalAlignment="Center">
+                <TextBlock Text="{Binding AppVersionDisplay}" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource AccentBlueBrush}" />
+              </Border>
+            </StackPanel>
+
+            <!-- Tengah: Drag Area + Scanning Spinner -->
+            <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8">
+              <Border Classes="spin-ring" IsVisible="{Binding IsBusyScanning}" VerticalAlignment="Center" />
+              <TextBlock Text="Scanning folders..."
+                         IsVisible="{Binding IsBusyScanning}"
+                         FontSize="11"
+                         Foreground="{StaticResource AccentBlueBrush}"
+                         VerticalAlignment="Center" />
+            </StackPanel>
+
+            <!-- Kanan: Toolbar Icon-Only + Window Controls -->
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+              <Button Classes="btn-icon"
+                      ToolTip.Tip="Toggle Desktop Dock (macOS-style Bar)"
+                      Command="{Binding Dock.ToggleDockEnabledCommand}">
+                <ctrl:SvgIcon IconName="dock" Width="14" Height="14" Foreground="{Binding Dock.DockStatusBadgeBrush}" />
+              </Button>
+
+              <Button Classes="btn-icon"
+                      ToolTip.Tip="Open Launchpad (1-click tabbed grid)"
+                      Command="{Binding OpenMiniLauncherCommand}">
+                <ctrl:SvgIcon IconName="launchpad" Width="14" Height="14" Foreground="{StaticResource AccentPurpleBrush}" />
+              </Button>
+
+              <Button Classes="btn-icon"
+                      ToolTip.Tip="Rescan All Sources"
+                      IsEnabled="{Binding !IsBusyScanning}"
+                      Command="{Binding RescanAllSourcesCommandCommand}">
+                <ctrl:SvgIcon IconName="refresh" Width="14" Height="14" Foreground="{StaticResource AccentBlueBrush}" />
+              </Button>
+
+              <Button Classes="btn-icon"
+                      ToolTip.Tip="Toggle Live Logs"
+                      Command="{Binding ToggleLiveLogsCommand}">
+                <ctrl:SvgIcon IconName="panel-bottom" Width="14" Height="14" Foreground="{StaticResource TextSecondaryBrush}" />
+              </Button>
+
+              <Button Classes="btn-icon"
+                      ToolTip.Tip="Settings (Tray, Hotkey, Animations)"
+                      Command="{Binding OpenSettingsModalCommand}">
+                <ctrl:SvgIcon IconName="settings" Width="14" Height="14" Foreground="{StaticResource TextSecondaryBrush}" />
+              </Button>
+
+              <Button Classes="btn-icon"
+                      ToolTip.Tip="About &amp; Updates"
+                      Command="{Binding OpenAboutModalCommand}">
+                <Grid>
+                  <ctrl:SvgIcon IconName="info" Width="14" Height="14" Foreground="{StaticResource AccentBlueBrush}" />
+                  <Border Width="6" Height="6" CornerRadius="3"
+                          Background="{StaticResource AccentGreenBrush}"
+                          HorizontalAlignment="Right" VerticalAlignment="Top"
+                          IsVisible="{Binding HasUpdateBadge}" />
+                </Grid>
+              </Button>
+
+              <Border Width="1" Height="16" Background="{StaticResource BorderMainBrush}" Margin="6,0" />
+
+              <Button Classes="win-ctrl" ToolTip.Tip="Minimize" Click="OnMinimizeClick" Content="─" />
+              <Button Classes="win-ctrl" ToolTip.Tip="Maximize / Restore" Click="OnMaximizeClick" Content="□" />
+              <Button Classes="win-ctrl win-close" ToolTip.Tip="Close" Click="OnCloseClick" Content="✕" />
+            </StackPanel>
+          </Grid>
+        </Border>
+
+        <!-- ==================== ROW 1: WORKSPACE (SIDEBAR + MAIN CONTENT) ==================== -->
+        <Grid Grid.Row="1" ColumnDefinitions="Auto,*">
+
+          <!-- SIDEBAR KIRI -->
+          <Border Grid.Column="0"
+                  Width="248"
+                  IsVisible="{Binding IsSidebarVisible}"
+                  Background="{StaticResource BgPanelBrush}"
+                  BorderBrush="{StaticResource BorderSubtleBrush}"
+                  BorderThickness="0,0,1,0">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+              <StackPanel Spacing="14" Margin="10,12,10,12">
+
+                <!-- Quick Filters -->
+                <StackPanel Spacing="3">
+                  <TextBlock Text="LIBRARY" FontSize="10" FontWeight="Bold" Foreground="{StaticResource TextMutedBrush}" Margin="6,0,0,4" />
+
+                  <Button Classes="nav-item" Classes.active="{Binding IsAllNavActive}"
+                          Command="{Binding SelectNavFilterCommand}" CommandParameter="All">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                      <ctrl:SvgIcon IconName="layers" Width="13" Height="13" Foreground="{StaticResource AccentBlueBrush}" />
+                      <TextBlock Grid.Column="1" Text="All Apps" FontSize="12" VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="2" Text="{Binding TotalAppsCount}" FontSize="11" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" />
+                    </Grid>
+                  </Button>
+
+                  <Button Classes="nav-item" Classes.active="{Binding IsPinnedNavActive}"
+                          Command="{Binding SelectNavFilterCommand}" CommandParameter="Pinned">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                      <ctrl:SvgIcon IconName="pin" Width="13" Height="13" Foreground="{StaticResource AccentYellowBrush}" />
+                      <TextBlock Grid.Column="1" Text="Pinned" FontSize="12" VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="2" Text="{Binding PinnedAppsCount}" FontSize="11" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" />
+                    </Grid>
+                  </Button>
+
+                  <Button Classes="nav-item" Classes.active="{Binding IsRecentNavActive}"
+                          Command="{Binding SelectNavFilterCommand}" CommandParameter="Recent">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                      <ctrl:SvgIcon IconName="clock" Width="13" Height="13" Foreground="{StaticResource AccentGreenBrush}" />
+                      <TextBlock Grid.Column="1" Text="Recent" FontSize="12" VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="2" Text="{Binding RecentAppsCount}" FontSize="11" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" />
+                    </Grid>
+                  </Button>
+
+                  <Button Classes="nav-item" Classes.active="{Binding IsMissingNavActive}"
+                          IsVisible="{Binding MissingAppsCount}"
+                          Command="{Binding SelectNavFilterCommand}" CommandParameter="Missing">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                      <ctrl:SvgIcon IconName="alert" Width="13" Height="13" Foreground="{StaticResource AccentRedBrush}" />
+                      <TextBlock Grid.Column="1" Text="Missing" FontSize="12" Foreground="{StaticResource AccentRedBrush}" VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="2" Text="{Binding MissingAppsCount}" FontSize="11" Foreground="{StaticResource AccentRedBrush}" VerticalAlignment="Center" />
+                    </Grid>
+                  </Button>
+                </StackPanel>
+
+                <!-- Desktop Dock Mode & Windows Installed Apps -->
+                <StackPanel Spacing="3">
+                  <TextBlock Text="DESKTOP BAR" FontSize="10" FontWeight="Bold" Foreground="{StaticResource TextMutedBrush}" Margin="6,0,0,4" />
+                  <Button Classes="nav-item" Classes.active="{Binding IsDockSettingsPageActive}"
+                          Command="{Binding SelectDockPageCommand}">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                      <ctrl:SvgIcon IconName="dock" Width="13" Height="13" Foreground="{StaticResource AccentBlueBrush}" />
+                      <TextBlock Grid.Column="1" Text="Dock" FontSize="12" VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="2"
+                                 Text="{Binding Dock.DockStatusBadgeText}"
+                                 FontSize="10"
+                                 FontWeight="Bold"
+                                 Foreground="{Binding Dock.DockStatusBadgeBrush}"
+                                 VerticalAlignment="Center" />
+                    </Grid>
+                  </Button>
+
+                  <Button Classes="nav-item" Classes.active="{Binding IsLaunchpadSettingsPageActive}"
+                          Command="{Binding SelectLaunchpadPageCommand}">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                      <ctrl:SvgIcon IconName="launchpad" Width="13" Height="13" Foreground="{StaticResource AccentPurpleBrush}" />
+                      <TextBlock Grid.Column="1" Text="Launchpad" FontSize="12" VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="2"
+                                 Text="{Binding Launchpad.ModeBadgeText}"
+                                 FontSize="10"
+                                 FontWeight="Bold"
+                                 Foreground="{StaticResource AccentBlueBrush}"
+                                 VerticalAlignment="Center" />
+                    </Grid>
+                  </Button>
+
+                  <Button Classes="nav-item" Classes.active="{Binding IsInstalledAppsPageActive}"
+                          Command="{Binding SelectInstalledAppsPageCommand}">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                      <ctrl:SvgIcon IconName="windows" Width="13" Height="13" Foreground="{StaticResource AccentPurpleBrush}" />
+                      <TextBlock Grid.Column="1" Text="Installed Apps" FontSize="12" VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="2"
+                                 Text="{Binding InstalledApps.TotalDiscoveredCount}"
+                                 IsVisible="{Binding InstalledApps.TotalDiscoveredCount}"
+                                 FontSize="10.5"
+                                 Foreground="{StaticResource TextMutedBrush}"
+                                 VerticalAlignment="Center" />
+                    </Grid>
+                  </Button>
+                </StackPanel>
+
+                <!-- Categories -->
+                <StackPanel Spacing="3">
+                  <TextBlock Text="CATEGORIES" FontSize="10" FontWeight="Bold" Foreground="{StaticResource TextMutedBrush}" Margin="6,0,0,4" />
+                  <ItemsControl ItemsSource="{Binding Categories}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <Button Classes="nav-item"
+                                Classes.active="{Binding IsActive}"
+                                Margin="0,0,0,2"
+                                Command="{Binding $parent[Window].DataContext.SelectCategoryCommand}"
+                                CommandParameter="{Binding Name}">
+                          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                            <ctrl:SvgIcon IconName="tag" Width="12" Height="12" Foreground="{StaticResource AccentPurpleBrush}" />
+                            <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="11.5" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="2" Text="{Binding Count}" FontSize="10.5" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" />
+                          </Grid>
+                        </Button>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+
+                <!-- Scan Sources (Batch & Single) -->
+                <StackPanel Spacing="4">
+                  <Grid ColumnDefinitions="*,Auto,Auto" Margin="6,0,0,2">
+                    <TextBlock Text="SCAN SOURCES" FontSize="10" FontWeight="Bold" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" />
+                    <Button Grid.Column="1" Classes="btn-icon" Width="22" Height="22"
+                            ToolTip.Tip="Add Batch Folder (Auto-Scan)"
+                            Command="{Binding OpenAddBatchSourceModalCommand}">
+                      <ctrl:SvgIcon IconName="folder-library" Width="12" Height="12" Foreground="{StaticResource AccentBlueBrush}" />
+                    </Button>
+                    <Button Grid.Column="2" Classes="btn-icon" Width="22" Height="22"
+                            ToolTip.Tip="Add Single App Folder"
+                            Command="{Binding OpenAddSingleSourceModalCommand}">
+                      <ctrl:SvgIcon IconName="folder-add" Width="12" Height="12" Foreground="{StaticResource AccentPurpleBrush}" />
+                    </Button>
+                  </Grid>
+
+                  <ItemsControl ItemsSource="{Binding ScanSources}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <Border Background="{StaticResource BgDarkerBrush}"
+                                BorderBrush="{StaticResource BorderSubtleBrush}"
+                                BorderThickness="1"
+                                CornerRadius="5"
+                                Padding="8,6"
+                                Margin="0,0,0,5">
+                          <StackPanel Spacing="4">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                              <Button Background="Transparent" BorderThickness="0" Padding="0" MinHeight="0"
+                                      HorizontalAlignment="Left" Cursor="Hand"
+                                      Command="{Binding $parent[Window].DataContext.SelectSourceFilterCommand}"
+                                      CommandParameter="{Binding Id}">
+                                <TextBlock Text="{Binding Name}" FontSize="11.5" FontWeight="SemiBold"
+                                           Foreground="{StaticResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" />
+                              </Button>
+                              <Border Grid.Column="1"
+                                      Background="{StaticResource BgPanelBrush}"
+                                      BorderBrush="{StaticResource BorderMainBrush}"
+                                      BorderThickness="1"
+                                      CornerRadius="3"
+                                      Padding="4,1">
+                                <TextBlock Text="{Binding Mode, Converter={x:Static conv:UiConverters.SourceModeToLabel}}"
+                                           FontSize="9"
+                                           FontWeight="Bold"
+                                           Foreground="{Binding Mode, Converter={x:Static conv:UiConverters.SourceModeToBrush}}" />
+                              </Border>
+                            </Grid>
+
+                            <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="2">
+                              <TextBlock Text="{Binding DiscoveredCount, StringFormat='{}{0} apps'}"
+                                         FontSize="10" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" />
+                              <Button Grid.Column="1" Classes="btn-icon" Width="22" Height="22"
+                                      ToolTip.Tip="Rescan Source"
+                                      Command="{Binding $parent[Window].DataContext.RescanSingleSourceCommand}"
+                                      CommandParameter="{Binding}">
+                                <ctrl:SvgIcon IconName="refresh" Width="11" Height="11" Foreground="{StaticResource AccentBlueBrush}" />
+                              </Button>
+                              <Button Grid.Column="2" Classes="btn-icon" Width="22" Height="22"
+                                      ToolTip.Tip="Edit Source"
+                                      Command="{Binding $parent[Window].DataContext.OpenEditSourceModalCommand}"
+                                      CommandParameter="{Binding}">
+                                <ctrl:SvgIcon IconName="edit" Width="11" Height="11" Foreground="{StaticResource TextSecondaryBrush}" />
+                              </Button>
+                              <Button Grid.Column="3" Classes="btn-icon" Width="22" Height="22"
+                                      ToolTip.Tip="Remove Source"
+                                      Command="{Binding $parent[Window].DataContext.RequestRemoveSourceCommand}"
+                                      CommandParameter="{Binding}">
+                                <ctrl:SvgIcon IconName="trash" Width="11" Height="11" Foreground="{StaticResource AccentRedBrush}" />
+                              </Button>
+                            </Grid>
+                          </StackPanel>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+
+              </StackPanel>
+            </ScrollViewer>
+          </Border>
+
+          <!-- WORKSPACE UTAMA (APPS LAUNCHER / HALAMAN PENGATURAN DOCK) -->
+          <Grid Grid.Column="1" Background="{StaticResource BgBaseBrush}">
+            <Grid RowDefinitions="Auto,*" IsVisible="{Binding IsAppsWorkspaceVisible}">
+
+            <!-- Toolbar Search + Onboarding Actions + Grid/List Toggle -->
+            <Border Grid.Row="0"
+                    Background="{StaticResource BgPanelBrush}"
+                    BorderBrush="{StaticResource BorderSubtleBrush}"
+                    BorderThickness="0,0,0,1"
+                    Padding="14,10">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+
+                <!-- Fuzzy Search Box -->
+                <Border Grid.Column="0" Classes="search-box-shell">
+                  <Grid ColumnDefinitions="Auto,*,Auto">
+                    <ctrl:SvgIcon Grid.Column="0" IconName="search" Width="14" Height="14" Margin="12,0,4,0"
+                                  Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" />
+                    <TextBox x:Name="SearchBox"
+                             Grid.Column="1"
+                             Classes="search-input"
+                             Padding="8,5,6,5"
+                             Text="{Binding SearchQuery, Mode=TwoWay}"
+                             PlaceholderText="Search apps, categories, tags, or path... (Ctrl+K)" />
+                    <Button Grid.Column="2"
+                            Classes="btn-icon"
+                            Margin="0,0,4,0"
+                            IsVisible="{Binding SearchQuery, Converter={x:Static conv:UiConverters.StringNotEmpty}}"
+                            ToolTip.Tip="Clear Search"
+                            Command="{Binding ClearSearchCommand}">
+                      <ctrl:SvgIcon IconName="x" Width="12" Height="12" Foreground="{StaticResource TextSecondaryBrush}" />
+                    </Button>
+                  </Grid>
+                </Border>
+
+                <!-- Action Buttons -->
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                  <Button Classes="btn btn-primary"
+                          ToolTip.Tip="Add Single Shortcut / Executable / URL"
+                          Command="{Binding OpenAddAppModalCommand}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <ctrl:SvgIcon IconName="plus" Width="13" Height="13" Foreground="{StaticResource TextPrimaryBrush}" />
+                      <TextBlock Text="Add App" VerticalAlignment="Center" />
+                    </StackPanel>
+                  </Button>
+
+                  <Button Classes="btn"
+                          ToolTip.Tip="Add Batch Folder (Auto-Scan all apps inside subfolders)"
+                          Command="{Binding OpenAddBatchSourceModalCommand}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <ctrl:SvgIcon IconName="folder-library" Width="13" Height="13" Foreground="{StaticResource AccentBlueBrush}" />
+                      <TextBlock Text="Batch Folder" VerticalAlignment="Center" />
+                    </StackPanel>
+                  </Button>
+
+                  <Button Classes="btn"
+                          ToolTip.Tip="Add Single App Folder (Smart Quick Picker)"
+                          Command="{Binding OpenAddSingleSourceModalCommand}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <ctrl:SvgIcon IconName="folder-add" Width="13" Height="13" Foreground="{StaticResource AccentPurpleBrush}" />
+                      <TextBlock Text="Single Folder" VerticalAlignment="Center" />
+                    </StackPanel>
+                  </Button>
+
+                  <Border Width="1" Height="18" Background="{StaticResource BorderMainBrush}" Margin="2,0" />
+
+                  <Button Classes="btn-icon" ToolTip.Tip="Grid Cards View" Command="{Binding SetGridViewCommand}">
+                    <ctrl:SvgIcon IconName="grid" Width="14" Height="14"
+                                  Foreground="{Binding IsGridView, Converter={x:Static conv:UiConverters.PinToBrush}}" />
+                  </Button>
+                  <Button Classes="btn-icon" ToolTip.Tip="Compact List View" Command="{Binding SetListViewCommand}">
+                    <ctrl:SvgIcon IconName="list" Width="14" Height="14"
+                                  Foreground="{Binding !IsGridView, Converter={x:Static conv:UiConverters.PinToBrush}}" />
+                  </Button>
+                </StackPanel>
+              </Grid>
+            </Border>
+
+            <!-- Daftar Aplikasi (Grid / List / Empty Drop Zone) -->
+            <Grid Grid.Row="1">
+              <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="14,12">
+                <StackPanel Spacing="10">
+
+                  <!-- Active View Header -->
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="{Binding ActiveViewTitle}" FontSize="13.5" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" />
+                    <TextBlock Grid.Column="1"
+                               Text="Tip: Drag &amp; drop .exe, .lnk, .bat, .ps1, .url, or folders anywhere"
+                               FontSize="10.5"
+                               Foreground="{StaticResource TextMutedBrush}"
+                               VerticalAlignment="Center" />
+                  </Grid>
+
+                  <!-- Empty State Drop Zone -->
+                  <Border IsVisible="{Binding ShowEmptyState}"
+                          Background="{StaticResource BgPanelBrush}"
+                          BorderBrush="{StaticResource BorderMainBrush}"
+                          BorderThickness="1"
+                          CornerRadius="8"
+                          Padding="34,42"
+                          Margin="0,12,0,0">
+                    <StackPanel HorizontalAlignment="Center" Spacing="10">
+                      <ctrl:SvgIcon IconName="rocket" Width="38" Height="38" HorizontalAlignment="Center" Foreground="{StaticResource AccentBlueBrush}" />
+                      <TextBlock Text="Drop apps, shortcuts, scripts, or folders here"
+                                 FontSize="15" FontWeight="Bold" HorizontalAlignment="Center"
+                                 Foreground="{StaticResource TextPrimaryBrush}" />
+                      <TextBlock Text="Supports .exe, .lnk, .bat, .cmd, .ps1, .url — or register a Batch / Single folder source to auto-scan portable suites."
+                                 FontSize="11.5" HorizontalAlignment="Center" TextAlignment="Center"
+                                 Foreground="{StaticResource TextSecondaryBrush}" MaxWidth="540" TextWrapping="Wrap" />
+                      <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="8" Margin="0,6,0,0">
+                        <Button Classes="btn btn-primary" Content="Add Batch Folder" Command="{Binding OpenAddBatchSourceModalCommand}" />
+                        <Button Classes="btn" Content="Add Single Folder" Command="{Binding OpenAddSingleSourceModalCommand}" />
+                        <Button Classes="btn" Content="Add Single App" Command="{Binding OpenAddAppModalCommand}" />
+                      </StackPanel>
+                    </StackPanel>
+                  </Border>
+
+                  <!-- GRID CARDS VIEW -->
+                  <ItemsControl ItemsSource="{Binding DisplayedApps}"
+                                IsVisible="{Binding IsGridView}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <WrapPanel Orientation="Horizontal" />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <Border Classes="app-tile"
+                                Width="236"
+                                Margin="0,0,10,10"
+                                DragDrop.AllowDrop="True"
+                                DoubleTapped="OnAppCardDoubleTapped"
+                                PointerPressed="OnAppCardPointerPressed">
+                          <Grid RowDefinitions="Auto,Auto,Auto" RowSpacing="8">
+
+                            <!-- Top: Icon + Name + Kind Badge -->
+                            <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                              <Border Width="40" Height="40" CornerRadius="7"
+                                      Background="{StaticResource BgDarkerBrush}"
+                                      BorderBrush="{StaticResource BorderSubtleBrush}"
+                                      BorderThickness="1">
+                                <Grid>
+                                  <Image Source="{Binding IconBitmap}" Width="28" Height="28"
+                                         IsVisible="{Binding HasIcon}" Stretch="Uniform" />
+                                  <ctrl:SvgIcon IconName="{Binding FallbackIconName}" Width="20" Height="20"
+                                                IsVisible="{Binding ShowFallbackIcon}"
+                                                Foreground="{StaticResource AccentBlueBrush}" />
+                                </Grid>
+                              </Border>
+
+                              <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                <TextBlock Text="{Binding Name}" FontSize="12.5" FontWeight="SemiBold"
+                                           Foreground="{StaticResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis"
+                                           ToolTip.Tip="{Binding Name}" />
+                                <StackPanel Orientation="Horizontal" Spacing="5">
+                                  <TextBlock Text="{Binding Category}" FontSize="10.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                                  <Border Background="{StaticResource AccentRedSoftBrush}"
+                                          BorderBrush="{StaticResource AccentRedBrush}"
+                                          BorderThickness="1" CornerRadius="3" Padding="4,0"
+                                          IsVisible="{Binding IsMissing}">
+                                    <TextBlock Text="MISSING" FontSize="9" FontWeight="Bold" Foreground="{StaticResource AccentRedBrush}" />
+                                  </Border>
+                                </StackPanel>
+                              </StackPanel>
+
+                              <Border Grid.Column="2"
+                                      Background="{StaticResource BgDarkerBrush}"
+                                      BorderBrush="{StaticResource BorderSubtleBrush}"
+                                      BorderThickness="1" CornerRadius="3" Padding="5,1"
+                                      VerticalAlignment="Top">
+                                <TextBlock Text="{Binding TargetKind, Converter={x:Static conv:UiConverters.TargetKindToLabel}}"
+                                           FontSize="9.5" FontWeight="Bold"
+                                           Foreground="{Binding TargetKind, Converter={x:Static conv:UiConverters.TargetKindToBrush}}" />
+                              </Border>
+                            </Grid>
+
+                            <!-- Middle: Path & Tags -->
+                            <StackPanel Grid.Row="1" Spacing="2">
+                              <TextBlock Text="{Binding TargetPathDisplay}" FontSize="10"
+                                         Foreground="{StaticResource TextMutedBrush}" TextTrimming="CharacterEllipsis"
+                                         ToolTip.Tip="{Binding TargetPathDisplay}" />
+                              <TextBlock Text="{Binding TagsSummary}" FontSize="10"
+                                         Foreground="{StaticResource AccentPurpleBrush}"
+                                         IsVisible="{Binding HasTags}" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+
+                            <!-- Bottom: Launch + Quick Action Icons -->
+                            <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto">
+                              <Button Grid.Column="0" Classes="btn btn-success" Height="26" Padding="9,0"
+                                      ToolTip.Tip="Launch Application"
+                                      Command="{Binding $parent[Window].DataContext.LaunchAppCommand}"
+                                      CommandParameter="{Binding}">
+                                <StackPanel Orientation="Horizontal" Spacing="5">
+                                  <ctrl:SvgIcon IconName="play" Width="11" Height="11" Foreground="{StaticResource AccentGreenBrush}" />
+                                  <TextBlock Text="Launch" FontSize="11" VerticalAlignment="Center" />
+                                </StackPanel>
+                              </Button>
+
+                              <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="1">
+                                <Button Classes="btn-icon" Width="24" Height="24"
+                                        ToolTip.Tip="Pin / Unpin"
+                                        Command="{Binding $parent[Window].DataContext.TogglePinCommand}"
+                                        CommandParameter="{Binding}">
+                                  <ctrl:SvgIcon IconName="pin" Width="12" Height="12"
+                                                Foreground="{Binding IsPinned, Converter={x:Static conv:UiConverters.PinToBrush}}" />
+                                </Button>
+                                <Button Classes="btn-icon" Width="24" Height="24"
+                                        ToolTip.Tip="Run as Administrator"
+                                        Command="{Binding $parent[Window].DataContext.LaunchAppAsAdminCommand}"
+                                        CommandParameter="{Binding}">
+                                  <ctrl:SvgIcon IconName="shield" Width="12" Height="12" Foreground="{StaticResource AccentOrangeBrush}" />
+                                </Button>
+                                <Button Classes="btn-icon" Width="24" Height="24"
+                                        ToolTip.Tip="Open Containing Folder"
+                                        Command="{Binding $parent[Window].DataContext.OpenAppFolderCommand}"
+                                        CommandParameter="{Binding}">
+                                  <ctrl:SvgIcon IconName="folder-open" Width="12" Height="12" Foreground="{StaticResource AccentBlueBrush}" />
+                                </Button>
+                                <Button Classes="btn-icon" Width="24" Height="24"
+                                        ToolTip.Tip="Edit Properties"
+                                        Command="{Binding $parent[Window].DataContext.OpenEditAppModalCommand}"
+                                        CommandParameter="{Binding}">
+                                  <ctrl:SvgIcon IconName="edit" Width="12" Height="12" Foreground="{StaticResource TextSecondaryBrush}" />
+                                </Button>
+                                <Button Classes="btn-icon" Width="24" Height="24"
+                                        ToolTip.Tip="Remove from AppDock"
+                                        Command="{Binding $parent[Window].DataContext.RequestDeleteAppCommand}"
+                                        CommandParameter="{Binding}">
+                                  <ctrl:SvgIcon IconName="trash" Width="12" Height="12" Foreground="{StaticResource AccentRedBrush}" />
+                                </Button>
+                              </StackPanel>
+                            </Grid>
+
+                          </Grid>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+
+                  <!-- COMPACT LIST VIEW -->
+                  <ItemsControl ItemsSource="{Binding DisplayedApps}"
+                                IsVisible="{Binding !IsGridView}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <Border Classes="app-tile"
+                                Padding="10,7"
+                                Margin="0,0,0,6"
+                                DoubleTapped="OnAppCardDoubleTapped">
+                          <Grid ColumnDefinitions="Auto,210,100,*,Auto,Auto" ColumnSpacing="10">
+                            <Border Grid.Column="0" Width="28" Height="28" CornerRadius="5"
+                                    Background="{StaticResource BgDarkerBrush}"
+                                    BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1">
+                              <Grid>
+                                <Image Source="{Binding IconBitmap}" Width="20" Height="20" IsVisible="{Binding HasIcon}" />
+                                <ctrl:SvgIcon IconName="{Binding FallbackIconName}" Width="14" Height="14"
+                                              IsVisible="{Binding ShowFallbackIcon}" Foreground="{StaticResource AccentBlueBrush}" />
+                              </Grid>
+                            </Border>
+
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Orientation="Horizontal" Spacing="6">
+                              <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold"
+                                         Foreground="{StaticResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" />
+                              <Border Background="{StaticResource AccentRedSoftBrush}" BorderBrush="{StaticResource AccentRedBrush}"
+                                      BorderThickness="1" CornerRadius="3" Padding="4,0" IsVisible="{Binding IsMissing}">
+                                <TextBlock Text="MISSING" FontSize="9" FontWeight="Bold" Foreground="{StaticResource AccentRedBrush}" />
+                              </Border>
+                            </StackPanel>
+
+                            <TextBlock Grid.Column="2" Text="{Binding Category}" FontSize="11"
+                                       Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+
+                            <TextBlock Grid.Column="3" Text="{Binding TargetPathDisplay}" FontSize="10.5"
+                                       Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+
+                            <Border Grid.Column="4" Background="{StaticResource BgDarkerBrush}" BorderBrush="{StaticResource BorderSubtleBrush}"
+                                    BorderThickness="1" CornerRadius="3" Padding="5,1" VerticalAlignment="Center">
+                              <TextBlock Text="{Binding TargetKind, Converter={x:Static conv:UiConverters.TargetKindToLabel}}"
+                                         FontSize="9.5" FontWeight="Bold"
+                                         Foreground="{Binding TargetKind, Converter={x:Static conv:UiConverters.TargetKindToBrush}}" />
+                            </Border>
+
+                            <StackPanel Grid.Column="5" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+                              <Button Classes="btn-icon" ToolTip.Tip="Launch"
+                                      Command="{Binding $parent[Window].DataContext.LaunchAppCommand}" CommandParameter="{Binding}">
+                                <ctrl:SvgIcon IconName="play" Width="12" Height="12" Foreground="{StaticResource AccentGreenBrush}" />
+                              </Button>
+                              <Button Classes="btn-icon" ToolTip.Tip="Move Up"
+                                      Command="{Binding $parent[Window].DataContext.MoveAppUpCommand}" CommandParameter="{Binding}">
+                                <ctrl:SvgIcon IconName="arrow-up" Width="12" Height="12" Foreground="{StaticResource TextSecondaryBrush}" />
+                              </Button>
+                              <Button Classes="btn-icon" ToolTip.Tip="Move Down"
+                                      Command="{Binding $parent[Window].DataContext.MoveAppDownCommand}" CommandParameter="{Binding}">
+                                <ctrl:SvgIcon IconName="arrow-down" Width="12" Height="12" Foreground="{StaticResource TextSecondaryBrush}" />
+                              </Button>
+                              <Button Classes="btn-icon" ToolTip.Tip="Pin / Unpin"
+                                      Command="{Binding $parent[Window].DataContext.TogglePinCommand}" CommandParameter="{Binding}">
+                                <ctrl:SvgIcon IconName="pin" Width="12" Height="12"
+                                              Foreground="{Binding IsPinned, Converter={x:Static conv:UiConverters.PinToBrush}}" />
+                              </Button>
+                              <Button Classes="btn-icon" ToolTip.Tip="Run as Admin"
+                                      Command="{Binding $parent[Window].DataContext.LaunchAppAsAdminCommand}" CommandParameter="{Binding}">
+                                <ctrl:SvgIcon IconName="shield" Width="12" Height="12" Foreground="{StaticResource AccentOrangeBrush}" />
+                              </Button>
+                              <Button Classes="btn-icon" ToolTip.Tip="Open Folder"
+                                      Command="{Binding $parent[Window].DataContext.OpenAppFolderCommand}" CommandParameter="{Binding}">
+                                <ctrl:SvgIcon IconName="folder-open" Width="12" Height="12" Foreground="{StaticResource AccentBlueBrush}" />
+                              </Button>
+                              <Button Classes="btn-icon" ToolTip.Tip="Edit"
+                                      Command="{Binding $parent[Window].DataContext.OpenEditAppModalCommand}" CommandParameter="{Binding}">
+                                <ctrl:SvgIcon IconName="edit" Width="12" Height="12" Foreground="{StaticResource TextSecondaryBrush}" />
+                              </Button>
+                              <Button Classes="btn-icon" ToolTip.Tip="Remove"
+                                      Command="{Binding $parent[Window].DataContext.RequestDeleteAppCommand}" CommandParameter="{Binding}">
+                                <ctrl:SvgIcon IconName="trash" Width="12" Height="12" Foreground="{StaticResource AccentRedBrush}" />
+                              </Button>
+                            </StackPanel>
+                          </Grid>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+
+                </StackPanel>
+              </ScrollViewer>
+
+              <!-- Universal Drag & Drop Overlay -->
+              <Border IsVisible="{Binding IsDragOver}"
+                      IsHitTestVisible="False"
+                      Background="#D80d1117"
+                      BorderBrush="{StaticResource AccentBlueBrush}"
+                      BorderThickness="2"
+                      CornerRadius="8"
+                      Margin="14">
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8">
+                  <ctrl:SvgIcon IconName="folder-add" Width="40" Height="40" HorizontalAlignment="Center" Foreground="{StaticResource AccentBlueBrush}" />
+                  <TextBlock Text="Release to Add to AppDock" FontSize="17" FontWeight="Bold" HorizontalAlignment="Center" Foreground="{StaticResource TextPrimaryBrush}" />
+                  <TextBlock Text="Drop .exe, .lnk, .bat, .cmd, .ps1, .url files — or folders to choose Batch / Single scan"
+                             FontSize="12" HorizontalAlignment="Center" Foreground="{StaticResource AccentBlueBrush}" />
+                </StackPanel>
+              </Border>
+            </Grid>
+            </Grid>
+
+            <!-- Halaman Pengaturan Khusus Desktop Dock -->
+            <views:DockSettingsView DataContext="{Binding Dock}"
+                                    IsVisible="{Binding $parent[Window].DataContext.IsDockSettingsPageActive}" />
+
+            <!-- Halaman Pengaturan Khusus Launchpad (Compact vs Fullscreen + 3 Tab) -->
+            <views:LaunchpadSettingsView DataContext="{Binding Launchpad}"
+                                         IsVisible="{Binding $parent[Window].DataContext.IsLaunchpadSettingsPageActive}" />
+
+            <!-- Halaman Daftar Aplikasi Terinstall di Windows (Read-Only -> Add / Pin ke Dock) -->
+            <views:InstalledAppsView DataContext="{Binding InstalledApps}"
+                                     IsVisible="{Binding $parent[Window].DataContext.IsInstalledAppsPageActive}" />
+          </Grid>
+        </Grid>
+
+        <!-- ==================== ROW 2: COLLAPSIBLE LIVE LOGS ==================== -->
+        <Border Grid.Row="2"
+                Height="170"
+                IsVisible="{Binding IsLiveLogsVisible}"
+                Background="{StaticResource BgDarkerBrush}"
+                BorderBrush="{StaticResource BorderMainBrush}"
+                BorderThickness="0,1,0,0">
+          <Grid RowDefinitions="28,*">
+            <Border Grid.Row="0" Background="{StaticResource BgPanelBrush}" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="0,0,0,1" Padding="10,0">
+              <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                  <ctrl:SvgIcon IconName="terminal" Width="12" Height="12" Foreground="{StaticResource AccentGreenBrush}" />
+                  <TextBlock Text="Live Logs" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                </StackPanel>
+                <Button Grid.Column="2" Classes="btn-icon" Width="22" Height="22" ToolTip.Tip="Clear Logs" Command="{Binding ClearLogsCommand}">
+                  <ctrl:SvgIcon IconName="trash" Width="11" Height="11" Foreground="{StaticResource AccentRedBrush}" />
+                </Button>
+                <Button Grid.Column="3" Classes="btn-icon" Width="22" Height="22" ToolTip.Tip="Hide Logs" Command="{Binding ToggleLiveLogsCommand}">
+                  <ctrl:SvgIcon IconName="x" Width="11" Height="11" Foreground="{StaticResource TextSecondaryBrush}" />
+                </Button>
+              </Grid>
+            </Border>
+
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="10,6">
+              <ItemsControl ItemsSource="{Binding LogEntries}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Grid ColumnDefinitions="64,46,72,*" ColumnSpacing="8" Margin="0,0,0,3">
+                      <TextBlock Grid.Column="0" Text="{Binding LocalTimeText}" FontSize="10.5" Foreground="{StaticResource TextMutedBrush}" />
+                      <TextBlock Grid.Column="1" Text="{Binding LevelTag}" FontSize="10.5" FontWeight="Bold"
+                                 Foreground="{Binding Level, Converter={x:Static conv:UiConverters.LogLevelToBrush}}" />
+                      <TextBlock Grid.Column="2" Text="{Binding Category}" FontSize="10.5" Foreground="{StaticResource AccentPurpleBrush}" />
+                      <TextBlock Grid.Column="3" Text="{Binding Message}" FontSize="10.5" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+          </Grid>
+        </Border>
+
+        <!-- ==================== ROW 3: STATUS BAR ==================== -->
+        <Border Grid.Row="3"
+                Background="{StaticResource BgPanelBrush}"
+                BorderBrush="{StaticResource BorderSubtleBrush}"
+                BorderThickness="0,1,0,0"
+                Padding="10,0">
+          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="14">
+            <TextBlock Text="{Binding StatusSummary}" FontSize="10.5" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+            <TextBlock Grid.Column="1" Text="{Binding HotkeyStatusText}" FontSize="10.5" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" />
+            <TextBlock Grid.Column="2" Text="100% Portable · data/" FontSize="10.5" Foreground="{StaticResource AccentGreenBrush}" VerticalAlignment="Center" />
+          </Grid>
+        </Border>
+
+      </Grid>
+    </Border>
+
+    <!-- ==================== IN-APP TOAST NOTIFICATIONS (ZERO OS MESSAGEBOX) ==================== -->
+    <ItemsControl ItemsSource="{Binding Toasts}"
+                  HorizontalAlignment="Right"
+                  VerticalAlignment="Bottom"
+                  Margin="0,0,16,36">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate>
+          <Border Width="330"
+                  Background="{StaticResource BgPanelBrush}"
+                  BorderBrush="{Binding AccentBrush}"
+                  BorderThickness="1"
+                  CornerRadius="6"
+                  Padding="12,9"
+                  Margin="0,6,0,0">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="9">
+              <ctrl:SvgIcon Grid.Column="0" IconName="{Binding IconName}" Width="15" Height="15"
+                            Foreground="{Binding AccentBrush}" VerticalAlignment="Top" Margin="0,2,0,0" />
+              <StackPanel Grid.Column="1" Spacing="2">
+                <TextBlock Text="{Binding Title}" FontSize="11.5" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" />
+                <TextBlock Text="{Binding Message}" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
+              </StackPanel>
+              <Button Grid.Column="2" Classes="btn-icon" Width="22" Height="22" VerticalAlignment="Top"
+                      Command="{Binding $parent[Window].DataContext.DismissToastCommand}" CommandParameter="{Binding}">
+                <ctrl:SvgIcon IconName="x" Width="11" Height="11" Foreground="{StaticResource TextMutedBrush}" />
+              </Button>
+            </Grid>
+          </Border>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+
+    <!-- ==================== CUSTOM MODALS (GITHUB DARK + IOSKELEYMONO) ==================== -->
+    <modals:EditAppModal IsVisible="{Binding IsEditAppModalOpen}" />
+    <modals:SourceModal IsVisible="{Binding IsSourceModalOpen}" />
+    <modals:QuickPickerModal IsVisible="{Binding IsQuickPickerModalOpen}" />
+    <modals:DropFolderModal IsVisible="{Binding IsDropFolderModalOpen}" />
+    <modals:SettingsModal IsVisible="{Binding IsSettingsModalOpen}" />
+    <modals:AboutModal IsVisible="{Binding IsAboutModalOpen}" />
+    <modals:ConfirmModal IsVisible="{Binding IsConfirmModalOpen}" />
+
+  </Grid>
+</Window>

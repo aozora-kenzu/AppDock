@@ -1,0 +1,331 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ctrl="using:AppDock.App.Controls"
+        xmlns:conv="using:AppDock.App.Converters"
+        x:Class="AppDock.App.Views.MiniDockWindow"
+        Title="AppDock Launchpad"
+        Icon="avares://AppDock/Assets/icon.ico"
+        Width="680"
+        Height="520"
+        CanResize="False"
+        Topmost="True"
+        ShowInTaskbar="False"
+        WindowDecorations="None"
+        TransparencyLevelHint="Transparent"
+        Background="Transparent">
+
+  <!-- Shell Launchpad: mendukung mode Compact Popup (rounded) & Fullscreen (macOS Launchpad style) -->
+  <Border x:Name="LaunchpadBackdropBorder"
+          Background="{Binding LaunchpadSurfaceBrush}"
+          BorderBrush="{StaticResource BorderMainBrush}"
+          BorderThickness="{Binding ShellBorderThickness}"
+          CornerRadius="{Binding ShellCornerRadius}"
+          ClipToBounds="True"
+          PointerPressed="OnBackdropPointerPressed">
+
+    <!-- Container tengah (pada mode Fullscreen dibatasi MaxWidth secara dinamis dari code-behind) -->
+    <Grid x:Name="LaunchpadContentRoot"
+          RowDefinitions="Auto,Auto,*,Auto"
+          HorizontalAlignment="Stretch">
+
+      <!-- ==================== ROW 0: HEADER + SEARCH BAR + ACTIONS ==================== -->
+      <Border Grid.Row="0"
+              Background="{Binding LaunchpadHeaderBrush}"
+              BorderThickness="0"
+              Padding="14,10,14,6"
+              PointerPressed="OnHeaderPointerPressed">
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+
+          <!-- Logo + Judul Launchpad -->
+          <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+            <ctrl:SvgIcon IconName="launchpad" Width="17" Height="17" Foreground="{StaticResource AccentPurpleBrush}" />
+            <TextBlock Text="Launchpad"
+                       FontSize="12.5"
+                       FontWeight="Bold"
+                       Foreground="{StaticResource TextPrimaryBrush}"
+                       VerticalAlignment="Center" />
+          </StackPanel>
+
+          <!-- Search Box -->
+          <Border Grid.Column="1"
+                  Classes="search-box-shell"
+                  MaxWidth="520"
+                  HorizontalAlignment="Stretch"
+                  VerticalAlignment="Center">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+              <ctrl:SvgIcon Grid.Column="0"
+                            IconName="search"
+                            Width="13"
+                            Height="13"
+                            Margin="11,0,4,0"
+                            Foreground="{StaticResource TextMutedBrush}"
+                            VerticalAlignment="Center" />
+              <TextBox x:Name="MiniSearchBox"
+                       Grid.Column="1"
+                       Classes="search-input"
+                       MinHeight="28"
+                       Padding="8,4,6,4"
+                       FontSize="12"
+                       Text="{Binding SearchQuery, Mode=TwoWay}"
+                       PlaceholderText="{Binding SearchPlaceholderText}" />
+              <Button Grid.Column="2"
+                      Classes="btn-icon"
+                      Width="24"
+                      Height="24"
+                      Margin="0,0,3,0"
+                      IsVisible="{Binding SearchQuery, Converter={x:Static conv:UiConverters.StringNotEmpty}}"
+                      ToolTip.Tip="Clear Search"
+                      Command="{Binding ClearSearchCommand}">
+                <ctrl:SvgIcon IconName="x" Width="11" Height="11" Foreground="{StaticResource TextSecondaryBrush}" />
+              </Button>
+            </Grid>
+          </Border>
+
+          <!-- Tombol Aksi Header -->
+          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="3" VerticalAlignment="Center">
+            <Button Classes="btn-icon"
+                    IsVisible="{Binding IsStartMenuTabActive}"
+                    IsEnabled="{Binding !IsScanningStartMenu}"
+                    ToolTip.Tip="Refresh Start Menu Apps"
+                    Command="{Binding RefreshStartMenuCommand}">
+              <ctrl:SvgIcon IconName="refresh" Width="13" Height="13" Foreground="{StaticResource AccentGreenBrush}" />
+            </Button>
+            <Button Classes="btn-icon"
+                    ToolTip.Tip="Open Full AppDock"
+                    Command="{Binding OpenFullAppDockCommand}">
+              <ctrl:SvgIcon IconName="external-link" Width="13" Height="13" Foreground="{StaticResource AccentBlueBrush}" />
+            </Button>
+            <Button Classes="btn-icon"
+                    ToolTip.Tip="Close Launchpad (Esc)"
+                    Click="OnHideClick">
+              <ctrl:SvgIcon IconName="x" Width="13" Height="13" Foreground="{StaticResource TextSecondaryBrush}" />
+            </Button>
+          </StackPanel>
+
+        </Grid>
+      </Border>
+
+      <!-- ==================== ROW 1: 3 TAB NAVIGASI (START MENU | PINNED APPS | ALL APPLICATIONS) ==================== -->
+      <Border Grid.Row="1"
+              Background="{Binding LaunchpadHeaderBrush}"
+              BorderBrush="{StaticResource BorderSubtleBrush}"
+              BorderThickness="0,0,0,1"
+              Padding="14,7">
+        <StackPanel Orientation="Horizontal"
+                    HorizontalAlignment="Center"
+                    Spacing="6">
+
+          <!-- Tab 1: Start Menu Windows (Aplikasi yang sudah terinstall) -->
+          <Button Classes="launchpad-tab"
+                  Classes.active="{Binding IsStartMenuTabActive}"
+                  ToolTip.Tip="Windows Start Menu &amp; Installed Apps (Ctrl+1)"
+                  Command="{Binding SelectTabCommand}"
+                  CommandParameter="StartMenu">
+            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+              <ctrl:SvgIcon IconName="windows" Width="12" Height="12" Foreground="{StaticResource AccentPurpleBrush}" />
+              <TextBlock Text="Start Menu" VerticalAlignment="Center" />
+              <Border Background="{StaticResource BgDarkerBrush}" CornerRadius="8" Padding="5,1" VerticalAlignment="Center">
+                <TextBlock Text="{Binding StartMenuCount}" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}" />
+              </Border>
+            </StackPanel>
+          </Button>
+
+          <!-- Tab 2: Pinned Apps -->
+          <Button Classes="launchpad-tab"
+                  Classes.active="{Binding IsPinnedTabActive}"
+                  ToolTip.Tip="Pinned Applications (Ctrl+2)"
+                  Command="{Binding SelectTabCommand}"
+                  CommandParameter="PinnedApps">
+            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+              <ctrl:SvgIcon IconName="pin" Width="12" Height="12" Foreground="{StaticResource AccentYellowBrush}" />
+              <TextBlock Text="Pinned Apps" VerticalAlignment="Center" />
+              <Border Background="{StaticResource BgDarkerBrush}" CornerRadius="8" Padding="5,1" VerticalAlignment="Center">
+                <TextBlock Text="{Binding PinnedAppsCount}" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}" />
+              </Border>
+            </StackPanel>
+          </Button>
+
+          <!-- Tab 3: All Applications -->
+          <Button Classes="launchpad-tab"
+                  Classes.active="{Binding IsAllAppsTabActive}"
+                  ToolTip.Tip="All Applications in AppDock (Ctrl+3)"
+                  Command="{Binding SelectTabCommand}"
+                  CommandParameter="AllApplications">
+            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+              <ctrl:SvgIcon IconName="layers" Width="12" Height="12" Foreground="{StaticResource AccentBlueBrush}" />
+              <TextBlock Text="All Applications" VerticalAlignment="Center" />
+              <Border Background="{StaticResource BgDarkerBrush}" CornerRadius="8" Padding="5,1" VerticalAlignment="Center">
+                <TextBlock Text="{Binding AllApplicationsCount}" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}" />
+              </Border>
+            </StackPanel>
+          </Button>
+
+        </StackPanel>
+      </Border>
+
+      <!-- ==================== ROW 2: GRID IKON LAUNCHPAD (1x KLIK LANGSUNG JALAN) ==================== -->
+      <ScrollViewer x:Name="LaunchpadScrollViewer"
+                    Grid.Row="2"
+                    VerticalScrollBarVisibility="Auto"
+                    HorizontalScrollBarVisibility="Disabled"
+                    Padding="{Binding WorkspacePadding}"
+                    PointerPressed="OnScrollAreaPointerPressed">
+        <Grid>
+
+          <!-- Scanning Start Menu State -->
+          <StackPanel IsVisible="{Binding ShowStartMenuScanningState}"
+                      HorizontalAlignment="Center"
+                      VerticalAlignment="Center"
+                      Spacing="10"
+                      Margin="0,60,0,0">
+            <Border Classes="spin-ring" Width="22" Height="22" HorizontalAlignment="Center" />
+            <TextBlock Text="Scanning Windows Start Menu &amp; Store Apps..."
+                       FontSize="12.5"
+                       FontWeight="SemiBold"
+                       HorizontalAlignment="Center"
+                       Foreground="{StaticResource TextPrimaryBrush}" />
+          </StackPanel>
+
+          <!-- Empty State -->
+          <StackPanel IsVisible="{Binding ShowEmptyState}"
+                      HorizontalAlignment="Center"
+                      VerticalAlignment="Center"
+                      Spacing="8"
+                      Margin="0,60,0,0">
+            <ctrl:SvgIcon IconName="launchpad" Width="34" Height="34" HorizontalAlignment="Center" Foreground="{StaticResource TextMutedBrush}" />
+            <TextBlock Text="{Binding EmptyStateTitle}"
+                       FontSize="13.5"
+                       FontWeight="SemiBold"
+                       HorizontalAlignment="Center"
+                       Foreground="{StaticResource TextPrimaryBrush}" />
+            <TextBlock Text="{Binding EmptyStateSubtitle}"
+                       FontSize="11"
+                       HorizontalAlignment="Center"
+                       Foreground="{StaticResource TextSecondaryBrush}"
+                       TextWrapping="Wrap"
+                       TextAlignment="Center"
+                       MaxWidth="380" />
+            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center" Margin="0,4,0,0">
+              <Button Classes="btn"
+                      IsVisible="{Binding IsStartMenuTabActive}"
+                      Content="Refresh Start Menu"
+                      Command="{Binding RefreshStartMenuCommand}" />
+              <Button Classes="btn btn-primary"
+                      Content="Open Full AppDock"
+                      Command="{Binding OpenFullAppDockCommand}" />
+            </StackPanel>
+          </StackPanel>
+
+          <!-- Grid Kotak Ikon Aplikasi (Ukuran Ikon, Tile, Font & Jarak 100% Dinamis) -->
+          <ItemsControl ItemsSource="{Binding DisplayedItems}"
+                        IsVisible="{Binding HasDisplayedItems}"
+                        HorizontalAlignment="Center">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <WrapPanel Orientation="Horizontal" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Button Classes="mini-app-tile"
+                        Classes.fullscreen-tile="{Binding $parent[Window].DataContext.IsFullscreenMode}"
+                        Width="{Binding $parent[Window].DataContext.TileWidth}"
+                        Height="{Binding $parent[Window].DataContext.TileHeight}"
+                        Margin="{Binding $parent[Window].DataContext.TileMargin}"
+                        Command="{Binding $parent[Window].DataContext.LaunchItemCommand}"
+                        CommandParameter="{Binding}">
+                  <Button.ContextMenu>
+                    <ContextMenu IsVisible="{Binding IsFromStartMenu}">
+                      <MenuItem Header="Launch"
+                                Command="{Binding $parent[Window].DataContext.LaunchItemCommand}"
+                                CommandParameter="{Binding}" />
+                      <MenuItem Header="Pin / Unpin to Dock &amp; Pinned Tab"
+                                Command="{Binding $parent[Window].DataContext.PinInstalledItemToDockCommand}"
+                                CommandParameter="{Binding}" />
+                    </ContextMenu>
+                  </Button.ContextMenu>
+                  <Grid RowDefinitions="*,Auto">
+
+                    <!-- Indikator Pin / Missing di Pojok Kanan Atas -->
+                    <StackPanel Orientation="Horizontal"
+                                Spacing="4"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Top"
+                                IsVisible="{Binding $parent[Window].DataContext.ShowPinBadges}">
+                      <Border Width="6"
+                              Height="6"
+                              CornerRadius="3"
+                              Background="{StaticResource AccentYellowBrush}"
+                              IsVisible="{Binding IsPinned}" />
+                      <Border Width="6"
+                              Height="6"
+                              CornerRadius="3"
+                              Background="{StaticResource AccentRedBrush}"
+                              IsVisible="{Binding IsMissing}" />
+                    </StackPanel>
+
+                    <!-- Ikon Aplikasi di Tengah Atas -->
+                    <Grid Grid.Row="0"
+                          Width="{Binding $parent[Window].DataContext.IconSlotSize}"
+                          Height="{Binding $parent[Window].DataContext.IconSlotSize}"
+                          HorizontalAlignment="Center"
+                          VerticalAlignment="Center"
+                          Margin="0,2,0,4">
+                      <Image Source="{Binding IconBitmap}"
+                             Width="{Binding $parent[Window].DataContext.IconSize}"
+                             Height="{Binding $parent[Window].DataContext.IconSize}"
+                             Stretch="Uniform"
+                             IsVisible="{Binding HasIcon}" />
+                      <ctrl:SvgIcon IconName="{Binding FallbackIconName}"
+                                    Width="{Binding $parent[Window].DataContext.FallbackIconSize}"
+                                    Height="{Binding $parent[Window].DataContext.FallbackIconSize}"
+                                    IsVisible="{Binding ShowFallbackIcon}"
+                                    Foreground="{StaticResource AccentBlueBrush}" />
+                    </Grid>
+
+                    <!-- Nama Aplikasi -->
+                    <TextBlock Grid.Row="1"
+                               Text="{Binding Name}"
+                               IsVisible="{Binding $parent[Window].DataContext.ShowAppLabels}"
+                               FontSize="{Binding $parent[Window].DataContext.LabelFontSize}"
+                               FontWeight="Medium"
+                               Foreground="{StaticResource TextPrimaryBrush}"
+                               MaxWidth="{Binding $parent[Window].DataContext.TileTextMaxWidth}"
+                               TextAlignment="Center"
+                               TextWrapping="Wrap"
+                               MaxLines="2"
+                               TextTrimming="CharacterEllipsis"
+                               HorizontalAlignment="Center" />
+
+                  </Grid>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+        </Grid>
+      </ScrollViewer>
+
+      <!-- ==================== ROW 3: FOOTER RINGKAS ==================== -->
+      <Border Grid.Row="3"
+              Background="{Binding LaunchpadHeaderBrush}"
+              BorderBrush="{StaticResource BorderSubtleBrush}"
+              BorderThickness="0,1,0,0"
+              Padding="14,6">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock Grid.Column="0"
+                     Text="{Binding StatusText}"
+                     FontSize="10.5"
+                     Foreground="{StaticResource TextSecondaryBrush}"
+                     VerticalAlignment="Center" />
+          <TextBlock Grid.Column="1"
+                     Text="Ctrl+1/2/3 Tabs · Esc Close"
+                     FontSize="10.5"
+                     Foreground="{StaticResource TextMutedBrush}"
+                     VerticalAlignment="Center" />
+        </Grid>
+      </Border>
+
+    </Grid>
+  </Border>
+</Window>

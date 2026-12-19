@@ -1,0 +1,139 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctrl="using:AppDock.App.Controls"
+             xmlns:conv="using:AppDock.App.Converters"
+             x:Class="AppDock.App.Views.Modals.SettingsModal">
+  <Border Background="{StaticResource ModalBackdropBrush}">
+    <Border Width="620"
+            MaxHeight="640"
+            VerticalAlignment="Center"
+            HorizontalAlignment="Center"
+            Background="{StaticResource BgPanelBrush}"
+            BorderBrush="{StaticResource BorderMainBrush}"
+            BorderThickness="1"
+            CornerRadius="8"
+            Padding="20">
+      <Grid RowDefinitions="Auto,*,Auto" RowSpacing="12">
+
+        <!-- Header -->
+        <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto">
+          <ctrl:SvgIcon IconName="settings" Width="18" Height="18" Margin="0,0,10,0" Foreground="{StaticResource AccentBlueBrush}" />
+          <StackPanel Grid.Column="1" Spacing="2">
+            <TextBlock Text="AppDock Settings" FontSize="15" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" />
+            <TextBlock Text="All settings are stored portably in data/settings.json (Zero Registry)" FontSize="11" Foreground="{StaticResource TextMutedBrush}" />
+          </StackPanel>
+          <Button Grid.Column="2" Classes="btn-icon" ToolTip.Tip="Close" Command="{Binding CloseSettingsModalCommand}">
+            <ctrl:SvgIcon IconName="x" Width="14" Height="14" Foreground="{StaticResource TextSecondaryBrush}" />
+          </Button>
+        </Grid>
+
+        <!-- Form Scrollable -->
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+          <StackPanel Spacing="12" Margin="0,0,4,0">
+
+            <!-- System Tray & Global Hotkey -->
+            <Border Classes="gh-subcard" Padding="12">
+              <StackPanel Spacing="9">
+                <StackPanel Orientation="Horizontal" Spacing="7">
+                  <ctrl:SvgIcon IconName="keyboard" Width="14" Height="14" Foreground="{StaticResource AccentPurpleBrush}" />
+                  <TextBlock Text="System Tray &amp; Global Hotkey" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                </StackPanel>
+
+                <CheckBox IsChecked="{Binding GlobalHotkeyEnabled, Mode=TwoWay}"
+                          Content="Enable Global Hotkey to summon / hide AppDock from anywhere" />
+
+                <Grid ColumnDefinitions="140,*,Auto" ColumnSpacing="8">
+                  <TextBlock Text="Hotkey Gesture" VerticalAlignment="Center" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                  <TextBox Grid.Column="1"
+                           Text="{Binding GlobalHotkeyGesture, Mode=TwoWay}"
+                           PlaceholderText="Alt+Space" />
+                  <ComboBox Grid.Column="2"
+                            Width="155"
+                            ItemsSource="{Binding HotkeyPresets}"
+                            SelectedItem="{Binding GlobalHotkeyGesture, Mode=TwoWay}"
+                            ToolTip.Tip="Quick Hotkey Preset" />
+                </Grid>
+
+                <Grid ColumnDefinitions="140,*" ColumnSpacing="8">
+                  <TextBlock Text="Hotkey Opens" VerticalAlignment="Center" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                  <ComboBox Grid.Column="1"
+                            HorizontalAlignment="Stretch"
+                            ItemsSource="{Binding HotkeyTargetOptions}"
+                            SelectedItem="{Binding GlobalHotkeyTarget, Mode=TwoWay}">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate>
+                        <TextBlock Text="{Binding Converter={x:Static conv:UiConverters.HotkeyTargetToLabel}}" />
+                      </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
+                </Grid>
+
+                <TextBlock Text="{Binding HotkeyStatusText}"
+                           FontSize="11"
+                           Foreground="{StaticResource TextMutedBrush}"
+                           TextWrapping="Wrap" />
+
+                <CheckBox IsChecked="{Binding CloseToTray, Mode=TwoWay}"
+                          Content="Close button hides AppDock to System Tray instead of exiting" />
+                <CheckBox IsChecked="{Binding MinimizeToTray, Mode=TwoWay}"
+                          Content="Minimize window to System Tray" />
+                <CheckBox IsChecked="{Binding HideOnLaunch, Mode=TwoWay}"
+                          Content="Automatically hide AppDock after launching an application" />
+                <CheckBox IsChecked="{Binding StartMinimized, Mode=TwoWay}"
+                          Content="Start minimized in System Tray" />
+              </StackPanel>
+            </Border>
+
+            <!-- Portability & Scanner -->
+            <Border Classes="gh-subcard" Padding="12">
+              <StackPanel Spacing="9">
+                <StackPanel Orientation="Horizontal" Spacing="7">
+                  <ctrl:SvgIcon IconName="folder-library" Width="14" Height="14" Foreground="{StaticResource AccentBlueBrush}" />
+                  <TextBlock Text="Portability &amp; Folder Scanner" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                </StackPanel>
+
+                <CheckBox IsChecked="{Binding PreferRelativePaths, Mode=TwoWay}"
+                          Content="Store relative paths when targets share the launcher drive (flash-drive friendly)" />
+                <CheckBox IsChecked="{Binding RescanSourcesOnStartup, Mode=TwoWay}"
+                          Content="Automatically rescan registered Batch / Single folder sources on startup" />
+
+                <StackPanel Spacing="4">
+                  <TextBlock Text="Additional Ignore Patterns (comma-separated wildcards, e.g. *setup*.exe, debug*.bat)"
+                             FontSize="11"
+                             Foreground="{StaticResource TextSecondaryBrush}" />
+                  <TextBox Text="{Binding CustomIgnorePatternsText, Mode=TwoWay}"
+                           PlaceholderText="*setup*.exe, *installer*.exe" />
+                </StackPanel>
+              </StackPanel>
+            </Border>
+
+            <!-- Animations & Updates -->
+            <Border Classes="gh-subcard" Padding="12">
+              <StackPanel Spacing="9">
+                <StackPanel Orientation="Horizontal" Spacing="7">
+                  <ctrl:SvgIcon IconName="rocket" Width="14" Height="14" Foreground="{StaticResource AccentGreenBrush}" />
+                  <TextBlock Text="Animations &amp; Updates" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                </StackPanel>
+
+                <CheckBox IsChecked="{Binding ForceSmoothAnimations, Mode=TwoWay}"
+                          Content="Force Smooth Animations (override Windows 'Animation effects' Off, instant)" />
+                <CheckBox IsChecked="{Binding ReducedMotion, Mode=TwoWay}"
+                          Content="Reduced Motion (disable animations &amp; transitions)" />
+                <CheckBox IsChecked="{Binding AutoCheckUpdatesOnStartup, Mode=TwoWay}"
+                          Content="Automatically check GitHub Releases for updates on startup" />
+              </StackPanel>
+            </Border>
+
+          </StackPanel>
+        </ScrollViewer>
+
+        <!-- Footer Buttons -->
+        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+          <Button Classes="btn" Content="Cancel" MinWidth="84" Command="{Binding CloseSettingsModalCommand}" />
+          <Button Classes="btn btn-primary" Content="Save Settings" MinWidth="116" Command="{Binding SaveSettingsModalCommand}" />
+        </StackPanel>
+
+      </Grid>
+    </Border>
+  </Border>
+</UserControl>

@@ -1,0 +1,572 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ctrl="using:AppDock.App.Controls"
+        x:Class="AppDock.App.Views.DockWindow"
+        Title="AppDock Bar"
+        Icon="avares://AppDock/Assets/icon.ico"
+        SizeToContent="WidthAndHeight"
+        CanResize="False"
+        Topmost="True"
+        ShowInTaskbar="False"
+        WindowDecorations="None"
+        TransparencyLevelHint="Transparent"
+        Background="Transparent">
+
+  <!-- Kapsul tunggal macOS-style Dock dengan Thin Status Bar opsional menempel di bagian atas -->
+  <Border x:Name="DockShellBorder"
+          Background="{Binding DockSurfaceBrush}"
+          BorderBrush="{StaticResource BorderMainBrush}"
+          BorderThickness="1"
+          CornerRadius="{Binding DockCornerRadius}"
+          ClipToBounds="True">
+    <Grid RowDefinitions="Auto,Auto">
+
+      <!-- ==================== ROW 0: ATTACHED THIN STATUS BAR (TERSEMBUNYI JIKA MODE TOP OF SCREEN) ==================== -->
+      <Border Grid.Row="0"
+              IsVisible="{Binding ShowAttachedStatusBar}"
+              Height="{Binding StatusBarHeight}"
+              Background="{Binding StatusBarSurfaceBrush}"
+              BorderBrush="{StaticResource BorderSubtleBrush}"
+              BorderThickness="0,0,0,1"
+              Padding="{Binding StatusBarPadding}">
+        <StackPanel Orientation="Horizontal"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Spacing="5">
+
+          <!-- GRUP 1: SYSTEM MONITOR (CPU, RAM, STORAGE, NET DOWN/UP — ANTI-JITTER FIXED WIDTHS) -->
+          <StackPanel Orientation="Horizontal"
+                      Spacing="5"
+                      VerticalAlignment="Center"
+                      IsVisible="{Binding HasSystemMonitorSection}">
+
+            <Button Classes="dock-status-btn"
+                    IsVisible="{Binding ShowCpuMonitor}"
+                    ToolTip.Tip="CPU Usage — Click to open Task Manager"
+                    Command="{Binding OpenTaskManagerCommand}">
+              <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                <ctrl:SvgIcon IconName="cpu"
+                              Width="{Binding StatusBarIconSize}"
+                              Height="{Binding StatusBarIconSize}"
+                              Foreground="{Binding CpuBrush}" />
+                <TextBlock Text="{Binding CpuText}"
+                           Width="{Binding CpuTextWidth}"
+                           TextAlignment="Left"
+                           FontSize="{Binding StatusBarFontSize}"
+                           Foreground="{StaticResource TextPrimaryBrush}"
+                           VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+
+            <Button Classes="dock-status-btn"
+                    IsVisible="{Binding ShowRamMonitor}"
+                    ToolTip.Tip="{Binding RamTooltip}"
+                    Command="{Binding OpenTaskManagerCommand}">
+              <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                <ctrl:SvgIcon IconName="layers"
+                              Width="{Binding StatusBarIconSize}"
+                              Height="{Binding StatusBarIconSize}"
+                              Foreground="{Binding RamBrush}" />
+                <TextBlock Text="{Binding RamText}"
+                           Width="{Binding RamTextWidth}"
+                           TextAlignment="Left"
+                           FontSize="{Binding StatusBarFontSize}"
+                           Foreground="{StaticResource TextPrimaryBrush}"
+                           VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+
+            <!-- Storage (HDD/SSD/NVMe): Used/Total (x% free) -->
+            <Button Classes="dock-status-btn"
+                    IsVisible="{Binding ShowStorageItem}"
+                    ToolTip.Tip="{Binding StorageTooltip}"
+                    Command="{Binding OpenStorageSettingsCommand}">
+              <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                <ctrl:SvgIcon IconName="hard-drive"
+                              Width="{Binding StatusBarIconSize}"
+                              Height="{Binding StatusBarIconSize}"
+                              Foreground="{Binding StorageBrush}" />
+                <TextBlock Text="{Binding StorageText}"
+                           MinWidth="{Binding StorageTextMinWidth}"
+                           FontSize="{Binding StatusBarFontSize}"
+                           Foreground="{StaticResource TextPrimaryBrush}"
+                           VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+
+            <!-- Network Speed terpisah Download & Upload (lebar tetap anti-jitter) -->
+            <Button Classes="dock-status-btn"
+                    IsVisible="{Binding ShowNetMonitor}"
+                    ToolTip.Tip="{Binding NetTooltip}"
+                    Command="{Binding OpenWifiSettingsCommand}">
+              <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                <ctrl:SvgIcon IconName="speed"
+                              Width="{Binding StatusBarIconSize}"
+                              Height="{Binding StatusBarIconSize}"
+                              Foreground="{StaticResource AccentPurpleBrush}" />
+                <TextBlock Text="{Binding NetDownText}"
+                           Width="{Binding NetSpeedTextWidth}"
+                           TextAlignment="Right"
+                           FontSize="{Binding StatusBarFontSize}"
+                           Foreground="{StaticResource AccentGreenBrush}"
+                           VerticalAlignment="Center" />
+                <TextBlock Text="{Binding NetUpText}"
+                           Width="{Binding NetSpeedTextWidth}"
+                           TextAlignment="Right"
+                           FontSize="{Binding StatusBarFontSize}"
+                           Foreground="{StaticResource AccentBlueBrush}"
+                           VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+          </StackPanel>
+
+          <!-- GARIS PEMISAH 1 -->
+          <Border Width="1"
+                  Height="{Binding DividerHeight}"
+                  Background="{StaticResource BorderMainBrush}"
+                  VerticalAlignment="Center"
+                  Margin="2,0"
+                  IsVisible="{Binding ShowDividerAfterMonitor}" />
+
+          <!-- GRUP 2: DATE & TIME -->
+          <Button Classes="dock-status-btn"
+                  IsVisible="{Binding HasDateTimeSection}"
+                  ToolTip.Tip="{Binding FullDateTooltip}"
+                  Command="{Binding OpenDateTimeSettingsCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+              <ctrl:SvgIcon IconName="calendar"
+                            Width="{Binding StatusBarIconSize}"
+                            Height="{Binding StatusBarIconSize}"
+                            Foreground="{StaticResource AccentBlueBrush}" />
+              <TextBlock Text="{Binding DateTimeText}"
+                         MinWidth="{Binding DateTimeTextMinWidth}"
+                         TextAlignment="Center"
+                         FontSize="{Binding StatusBarFontSize}"
+                         FontWeight="SemiBold"
+                         Foreground="{StaticResource TextPrimaryBrush}"
+                         VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+
+          <!-- GARIS PEMISAH 2 -->
+          <Border Width="1"
+                  Height="{Binding DividerHeight}"
+                  Background="{StaticResource BorderMainBrush}"
+                  VerticalAlignment="Center"
+                  Margin="2,0"
+                  IsVisible="{Binding ShowDividerAfterDateTime}" />
+
+          <!-- GRUP 3: SYSTEM QUICK SETTINGS (WI-FI, BLUETOOTH, SOUND, BATTERY) -->
+          <StackPanel Orientation="Horizontal"
+                      Spacing="4"
+                      VerticalAlignment="Center"
+                      IsVisible="{Binding HasQuickSettingsSection}">
+
+            <!-- Wi-Fi / LAN -->
+            <Button Classes="dock-status-btn"
+                    IsVisible="{Binding ShowWifiStatus}"
+                    ToolTip.Tip="{Binding WifiTooltip}"
+                    Command="{Binding OpenWifiSettingsCommand}">
+              <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                <ctrl:SvgIcon IconName="{Binding WifiIconName}"
+                              Width="{Binding StatusBarIconSize}"
+                              Height="{Binding StatusBarIconSize}"
+                              Foreground="{Binding WifiBrush}" />
+                <TextBlock Text="{Binding WifiText}"
+                           FontSize="{Binding StatusBarFontSize}"
+                           Foreground="{StaticResource TextSecondaryBrush}"
+                           VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+
+            <!-- Bluetooth -->
+            <Button Classes="dock-status-btn"
+                    IsVisible="{Binding ShowBluetoothStatus}"
+                    ToolTip.Tip="{Binding BluetoothTooltip}"
+                    Command="{Binding OpenBluetoothSettingsCommand}">
+              <StackPanel Orientation="Horizontal" Spacing="3" VerticalAlignment="Center">
+                <ctrl:SvgIcon IconName="{Binding BluetoothIconName}"
+                              Width="{Binding StatusBarIconSize}"
+                              Height="{Binding StatusBarIconSize}"
+                              Foreground="{Binding BluetoothBrush}" />
+                <TextBlock Text="{Binding BluetoothText}"
+                           FontSize="{Binding StatusBarFontSize}"
+                           Foreground="{StaticResource TextSecondaryBrush}"
+                           VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+
+            <!-- Sound / Volume -->
+            <Button Classes="dock-status-btn"
+                    IsVisible="{Binding ShowSoundItem}"
+                    ToolTip.Tip="Sound Volume — Click for slider, scroll wheel to adjust"
+                    PointerWheelChanged="OnVolumePointerWheelChanged">
+              <Button.Flyout>
+                <Flyout Placement="Top" Opened="OnDockFlyoutOpened" Closed="OnDockFlyoutClosed">
+                  <Border Width="220"
+                          Background="{StaticResource BgPanelBrush}"
+                          BorderBrush="{StaticResource BorderMainBrush}"
+                          BorderThickness="1"
+                          CornerRadius="6"
+                          Padding="12">
+                    <StackPanel Spacing="10">
+                      <Grid ColumnDefinitions="Auto,*,Auto">
+                        <ctrl:SvgIcon IconName="{Binding VolumeIconName}" Width="14" Height="14" Foreground="{Binding VolumeBrush}" />
+                        <TextBlock Grid.Column="1" Text="Master Volume" FontSize="11.5" FontWeight="SemiBold" Margin="6,0,0,0" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="2" Text="{Binding VolumeText}" FontSize="11" Foreground="{StaticResource AccentBlueBrush}" VerticalAlignment="Center" />
+                      </Grid>
+                      <Slider Minimum="0" Maximum="100" Value="{Binding VolumePercent, Mode=TwoWay}" />
+                      <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
+                        <Button Grid.Column="0" Classes="btn" Height="26" FontSize="11" Content="Toggle Mute" Command="{Binding ToggleMuteCommand}" />
+                        <Button Grid.Column="1" Classes="btn" Height="26" FontSize="11" Content="Sound Settings" Command="{Binding OpenSoundSettingsCommand}" />
+                      </Grid>
+                    </StackPanel>
+                  </Border>
+                </Flyout>
+              </Button.Flyout>
+              <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                <ctrl:SvgIcon IconName="{Binding VolumeIconName}"
+                              Width="{Binding StatusBarIconSize}"
+                              Height="{Binding StatusBarIconSize}"
+                              Foreground="{Binding VolumeBrush}" />
+                <TextBlock Text="{Binding VolumeText}"
+                           Width="{Binding VolumeTextWidth}"
+                           TextAlignment="Right"
+                           FontSize="{Binding StatusBarFontSize}"
+                           Foreground="{StaticResource TextSecondaryBrush}"
+                           VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+
+            <!-- Battery -->
+            <Button Classes="dock-status-btn"
+                    IsVisible="{Binding ShowBatteryItem}"
+                    ToolTip.Tip="{Binding BatteryTooltip}"
+                    Command="{Binding OpenBatterySettingsCommand}">
+              <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                <ctrl:SvgIcon IconName="{Binding BatteryIconName}"
+                              Width="{Binding StatusBarIconSize}"
+                              Height="{Binding StatusBarIconSize}"
+                              Foreground="{Binding BatteryBrush}" />
+                <TextBlock Text="{Binding BatteryText}"
+                           Width="{Binding BatteryTextWidth}"
+                           TextAlignment="Right"
+                           FontSize="{Binding StatusBarFontSize}"
+                           Foreground="{StaticResource TextPrimaryBrush}"
+                           VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+          </StackPanel>
+
+          <!-- GARIS PEMISAH 3 -->
+          <Border Width="1"
+                  Height="{Binding DividerHeight}"
+                  Background="{StaticResource BorderMainBrush}"
+                  VerticalAlignment="Center"
+                  Margin="2,0"
+                  IsVisible="{Binding ShowDividerAfterQuickSettings}" />
+
+          <!-- GRUP 4: WINDOWS QUICK SETTINGS & FULL APPDOCK -->
+          <StackPanel Orientation="Horizontal"
+                      Spacing="2"
+                      VerticalAlignment="Center"
+                      IsVisible="{Binding HasQuickActionsSection}">
+
+            <Button Classes="dock-status-btn"
+                    IsVisible="{Binding ShowQuickSettingsButton}"
+                    ToolTip.Tip="Windows Quick Settings (Win+A)"
+                    Command="{Binding OpenWindowsQuickSettingsCommand}">
+              <ctrl:SvgIcon IconName="sliders"
+                            Width="{Binding StatusBarIconSize}"
+                            Height="{Binding StatusBarIconSize}"
+                            Foreground="{StaticResource AccentYellowBrush}" />
+            </Button>
+
+            <Button Classes="dock-status-btn"
+                    IsVisible="{Binding ShowAppDockShortcuts}"
+                    ToolTip.Tip="Open Full AppDock &amp; Dock Settings"
+                    Command="{Binding OpenFullFromDockCommand}">
+              <ctrl:SvgIcon IconName="external-link"
+                            Width="{Binding StatusBarIconSize}"
+                            Height="{Binding StatusBarIconSize}"
+                            Foreground="{StaticResource AccentBlueBrush}" />
+            </Button>
+          </StackPanel>
+
+          <!-- GARIS PEMISAH 4 (SEBELUM POWER ACTIONS) -->
+          <Border Width="1"
+                  Height="{Binding DividerHeight}"
+                  Background="{StaticResource BorderMainBrush}"
+                  VerticalAlignment="Center"
+                  Margin="2,0"
+                  IsVisible="{Binding ShowDividerAfterQuickActions}" />
+
+          <!-- GRUP 5: RESTART & SHUTDOWN DI PALING KANAN (DENGAN POPUP KONFIRMASI) -->
+          <StackPanel Orientation="Horizontal"
+                      Spacing="2"
+                      VerticalAlignment="Center"
+                      IsVisible="{Binding HasPowerSection}">
+
+            <!-- Tombol Restart -->
+            <Button x:Name="RestartButton"
+                    Classes="dock-status-btn"
+                    ToolTip.Tip="Restart Computer">
+              <Button.Flyout>
+                <Flyout Placement="Top" Opened="OnDockFlyoutOpened" Closed="OnDockFlyoutClosed">
+                  <Border Width="248"
+                          Background="{StaticResource BgPanelBrush}"
+                          BorderBrush="{StaticResource BorderMainBrush}"
+                          BorderThickness="1"
+                          CornerRadius="6"
+                          Padding="12">
+                    <StackPanel Spacing="10">
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <ctrl:SvgIcon IconName="restart" Width="15" Height="15" Foreground="{StaticResource AccentYellowBrush}" VerticalAlignment="Center" />
+                        <TextBlock Text="Restart Computer?" FontSize="12" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
+                      </StackPanel>
+                      <TextBlock Text="All running applications will be closed and Windows will restart immediately."
+                                 FontSize="11"
+                                 Foreground="{StaticResource TextSecondaryBrush}"
+                                 TextWrapping="Wrap" />
+                      <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <Button Grid.Column="0" Classes="btn" Height="27" FontSize="11" Content="Cancel" Click="OnCancelRestartFlyoutClick" />
+                        <Button Grid.Column="1" Classes="btn btn-warning" Height="27" FontSize="11" Content="Restart Now" Command="{Binding ConfirmRestartSystemCommand}" />
+                      </Grid>
+                    </StackPanel>
+                  </Border>
+                </Flyout>
+              </Button.Flyout>
+              <ctrl:SvgIcon IconName="restart"
+                            Width="{Binding StatusBarIconSize}"
+                            Height="{Binding StatusBarIconSize}"
+                            Foreground="{StaticResource AccentYellowBrush}" />
+            </Button>
+
+            <!-- Tombol Shutdown -->
+            <Button x:Name="ShutdownButton"
+                    Classes="dock-status-btn"
+                    ToolTip.Tip="Shut Down Computer">
+              <Button.Flyout>
+                <Flyout Placement="Top" Opened="OnDockFlyoutOpened" Closed="OnDockFlyoutClosed">
+                  <Border Width="248"
+                          Background="{StaticResource BgPanelBrush}"
+                          BorderBrush="{StaticResource BorderMainBrush}"
+                          BorderThickness="1"
+                          CornerRadius="6"
+                          Padding="12">
+                    <StackPanel Spacing="10">
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <ctrl:SvgIcon IconName="power" Width="15" Height="15" Foreground="{StaticResource AccentRedBrush}" VerticalAlignment="Center" />
+                        <TextBlock Text="Shut Down Computer?" FontSize="12" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
+                      </StackPanel>
+                      <TextBlock Text="All running applications will be closed and Windows will power off immediately."
+                                 FontSize="11"
+                                 Foreground="{StaticResource TextSecondaryBrush}"
+                                 TextWrapping="Wrap" />
+                      <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <Button Grid.Column="0" Classes="btn" Height="27" FontSize="11" Content="Cancel" Click="OnCancelShutdownFlyoutClick" />
+                        <Button Grid.Column="1" Classes="btn btn-danger" Height="27" FontSize="11" Content="Shut Down" Command="{Binding ConfirmShutdownSystemCommand}" />
+                      </Grid>
+                    </StackPanel>
+                  </Border>
+                </Flyout>
+              </Button.Flyout>
+              <ctrl:SvgIcon IconName="power"
+                            Width="{Binding StatusBarIconSize}"
+                            Height="{Binding StatusBarIconSize}"
+                            Foreground="{StaticResource AccentRedBrush}" />
+            </Button>
+          </StackPanel>
+
+        </StackPanel>
+      </Border>
+
+      <!-- ==================== ROW 1: DERETAN IKON DOCK + MINI LAUNCHER (KIRI / KANAN) ==================== -->
+      <Border Grid.Row="1" Padding="{Binding DockContentPadding}">
+        <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto">
+
+          <!-- Kolom 0: Ikon Launchpad di Paling Kiri -->
+          <Button Grid.Column="0"
+                  Classes="dock-app-tile"
+                  Classes.hover-zoom="{Binding HoverZoomEffect}"
+                  IsVisible="{Binding ShowMiniLauncherOnLeft}"
+                  MinWidth="{Binding DockTileMinWidth}"
+                  Margin="{Binding DockMiniLauncherLeftMargin}"
+                  VerticalAlignment="Center"
+                  Command="{Binding OpenMiniFromDockCommand}">
+            <StackPanel Spacing="4" HorizontalAlignment="Center" VerticalAlignment="Center">
+              <Border Width="{Binding IconSize}"
+                      Height="{Binding IconSize}"
+                      CornerRadius="8"
+                      Background="{StaticResource BgPanelBrush}"
+                      BorderBrush="{StaticResource BorderMainBrush}"
+                      BorderThickness="1"
+                      HorizontalAlignment="Center">
+                <ctrl:SvgIcon IconName="launchpad"
+                              Width="{Binding FallbackIconSize}"
+                              Height="{Binding FallbackIconSize}"
+                              Foreground="{StaticResource AccentPurpleBrush}"
+                              HorizontalAlignment="Center"
+                              VerticalAlignment="Center" />
+              </Border>
+              <TextBlock Text="Launchpad"
+                         IsVisible="{Binding ShowAppLabels}"
+                         FontSize="{Binding DockLabelFontSize}"
+                         Foreground="{StaticResource TextSecondaryBrush}"
+                         MaxWidth="{Binding DockTileTextMaxWidth}"
+                         TextAlignment="Center"
+                         TextTrimming="CharacterEllipsis"
+                         HorizontalAlignment="Center" />
+            </StackPanel>
+          </Button>
+
+          <!-- Kolom 1: Garis Pemisah Vertikal Dock (posisi kiri) -->
+          <Border Grid.Column="1"
+                  Width="1"
+                  Height="{Binding DockDividerHeight}"
+                  Background="{StaticResource BorderMainBrush}"
+                  VerticalAlignment="Center"
+                  Margin="{Binding DockDividerMargin}"
+                  IsVisible="{Binding ShowMiniLauncherLeftDivider}" />
+
+          <!-- Kolom 2: Barisan Ikon Aplikasi (headroom atas dipasang langsung di tiap Button.dock-app-tile agar bebas clipping) -->
+          <Grid Grid.Column="2">
+            <!-- Hint jika belum ada aplikasi -->
+            <StackPanel IsVisible="{Binding ShowEmptyDockHint}"
+                        Orientation="Horizontal"
+                        Spacing="8"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Margin="{Binding DockItemsMargin}">
+              <ctrl:SvgIcon IconName="rocket" Width="16" Height="16" Foreground="{StaticResource TextMutedBrush}" />
+              <TextBlock Text="No apps in Dock. Pin apps or add apps in Full AppDock."
+                         FontSize="11"
+                         Foreground="{StaticResource TextSecondaryBrush}"
+                         VerticalAlignment="Center" />
+              <Button Classes="btn" Height="24" FontSize="10.5" Content="Open AppDock" Command="{Binding OpenFullFromDockCommand}" />
+            </StackPanel>
+
+            <!-- Barisan Ikon Aplikasi (Horizontal Scroll bila melebihi MaxWidthPercent) -->
+            <ScrollViewer x:Name="DockIconScroller"
+                          IsVisible="{Binding HasDockApps}"
+                          HorizontalScrollBarVisibility="Auto"
+                          VerticalScrollBarVisibility="Disabled"
+                          PointerWheelChanged="OnDockIconsPointerWheelChanged">
+              <ItemsControl ItemsSource="{Binding DockApps}"
+                            HorizontalAlignment="Center"
+                            ClipToBounds="False"
+                            Margin="6,0,6,0">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <StackPanel Orientation="Horizontal"
+                                Spacing="{Binding $parent[Window].DataContext.IconSpacing}"
+                                ClipToBounds="False"
+                                VerticalAlignment="Center" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Button Classes="dock-app-tile"
+                            Classes.hover-zoom="{Binding $parent[Window].DataContext.HoverZoomEffect}"
+                            MinWidth="{Binding $parent[Window].DataContext.DockTileMinWidth}"
+                            Margin="{Binding $parent[Window].DataContext.DockTileItemMargin}"
+                            ClipToBounds="False"
+                            PointerEntered="OnDockAppTilePointerEntered"
+                            PointerExited="OnDockAppTilePointerExited"
+                            Click="OnDockAppTileClicked"
+                            Command="{Binding $parent[Window].DataContext.LaunchDockAppCommand}"
+                            CommandParameter="{Binding}">
+                      <StackPanel Spacing="4" HorizontalAlignment="Center" VerticalAlignment="Center">
+
+                        <!-- Ikon Aplikasi -->
+                        <Grid Width="{Binding $parent[Window].DataContext.IconSize}"
+                              Height="{Binding $parent[Window].DataContext.IconSize}"
+                              HorizontalAlignment="Center">
+                          <Image Source="{Binding IconBitmap}"
+                                 Width="{Binding $parent[Window].DataContext.IconSize}"
+                                 Height="{Binding $parent[Window].DataContext.IconSize}"
+                                 Stretch="Uniform"
+                                 IsVisible="{Binding HasIcon}" />
+                          <ctrl:SvgIcon IconName="{Binding FallbackIconName}"
+                                        Width="{Binding $parent[Window].DataContext.FallbackIconSize}"
+                                        Height="{Binding $parent[Window].DataContext.FallbackIconSize}"
+                                        IsVisible="{Binding ShowFallbackIcon}"
+                                        Foreground="{StaticResource AccentBlueBrush}" />
+                        </Grid>
+
+                        <!-- Label Opsional di Bawah Ikon -->
+                        <TextBlock Text="{Binding Name}"
+                                   IsVisible="{Binding $parent[Window].DataContext.ShowAppLabels}"
+                                   FontSize="{Binding $parent[Window].DataContext.DockLabelFontSize}"
+                                   Foreground="{StaticResource TextPrimaryBrush}"
+                                   MaxWidth="{Binding $parent[Window].DataContext.DockTileTextMaxWidth}"
+                                   TextAlignment="Center"
+                                   TextTrimming="CharacterEllipsis"
+                                   HorizontalAlignment="Center" />
+
+                        <!-- Titik Indikator Aplikasi Sedang Berjalan -->
+                        <Border Width="4"
+                                Height="4"
+                                CornerRadius="2"
+                                HorizontalAlignment="Center"
+                                Background="{StaticResource AccentBlueBrush}"
+                                IsVisible="{Binding IsRunning}" />
+
+                      </StackPanel>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+          </Grid>
+
+          <!-- Kolom 3: Garis Pemisah Vertikal Dock (posisi kanan, default macOS-style) -->
+          <Border Grid.Column="3"
+                  Width="1"
+                  Height="{Binding DockDividerHeight}"
+                  Background="{StaticResource BorderMainBrush}"
+                  VerticalAlignment="Center"
+                  Margin="{Binding DockDividerMargin}"
+                  IsVisible="{Binding ShowMiniLauncherRightDivider}" />
+
+          <!-- Kolom 4: Ikon Launchpad di Paling Kanan (Default macOS-style) -->
+          <Button Grid.Column="4"
+                  Classes="dock-app-tile"
+                  Classes.hover-zoom="{Binding HoverZoomEffect}"
+                  IsVisible="{Binding ShowMiniLauncherOnRight}"
+                  MinWidth="{Binding DockTileMinWidth}"
+                  Margin="{Binding DockMiniLauncherRightMargin}"
+                  VerticalAlignment="Center"
+                  Command="{Binding OpenMiniFromDockCommand}">
+            <StackPanel Spacing="4" HorizontalAlignment="Center" VerticalAlignment="Center">
+              <Border Width="{Binding IconSize}"
+                      Height="{Binding IconSize}"
+                      CornerRadius="8"
+                      Background="{StaticResource BgPanelBrush}"
+                      BorderBrush="{StaticResource BorderMainBrush}"
+                      BorderThickness="1"
+                      HorizontalAlignment="Center">
+                <ctrl:SvgIcon IconName="launchpad"
+                              Width="{Binding FallbackIconSize}"
+                              Height="{Binding FallbackIconSize}"
+                              Foreground="{StaticResource AccentPurpleBrush}"
+                              HorizontalAlignment="Center"
+                              VerticalAlignment="Center" />
+              </Border>
+              <TextBlock Text="Launchpad"
+                         IsVisible="{Binding ShowAppLabels}"
+                         FontSize="{Binding DockLabelFontSize}"
+                         Foreground="{StaticResource TextSecondaryBrush}"
+                         MaxWidth="{Binding DockTileTextMaxWidth}"
+                         TextAlignment="Center"
+                         TextTrimming="CharacterEllipsis"
+                         HorizontalAlignment="Center" />
+            </StackPanel>
+          </Button>
+
+        </Grid>
+      </Border>
+
+    </Grid>
+  </Border>
+</Window>

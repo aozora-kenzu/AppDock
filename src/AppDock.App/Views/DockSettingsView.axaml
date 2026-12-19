@@ -1,0 +1,360 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctrl="using:AppDock.App.Controls"
+             xmlns:conv="using:AppDock.App.Converters"
+             x:Class="AppDock.App.Views.DockSettingsView">
+  <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="18,16">
+    <StackPanel Spacing="14" MaxWidth="920" HorizontalAlignment="Left">
+
+      <!-- ==================== HEADER HALAMAN DOCK ==================== -->
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+        <StackPanel Spacing="3">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <ctrl:SvgIcon IconName="dock" Width="18" Height="18" Foreground="{StaticResource AccentBlueBrush}" VerticalAlignment="Center" />
+            <TextBlock Text="Desktop Dock &amp; Attached Status Bar"
+                       FontSize="16"
+                       FontWeight="Bold"
+                       Foreground="{StaticResource TextPrimaryBrush}"
+                       VerticalAlignment="Center" />
+            <Border Background="{StaticResource BgPanelBrush}"
+                    BorderBrush="{StaticResource BorderMainBrush}"
+                    BorderThickness="1"
+                    CornerRadius="4"
+                    Padding="6,1"
+                    VerticalAlignment="Center">
+              <TextBlock Text="{Binding DockStatusBadgeText}"
+                         FontSize="10"
+                         FontWeight="Bold"
+                         Foreground="{Binding DockStatusBadgeBrush}" />
+            </Border>
+          </StackPanel>
+          <TextBlock Text="macOS-style 1-click app dock with a thin status bar attached directly on top. Every change applies live and saves portably to data/settings.json."
+                     FontSize="11.5"
+                     Foreground="{StaticResource TextSecondaryBrush}"
+                     TextWrapping="Wrap" />
+        </StackPanel>
+
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <Button Classes="btn"
+                  ToolTip.Tip="Immediately restore Windows Taskbar visibility"
+                  Command="{Binding RestoreWindowsTaskbarCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <ctrl:SvgIcon IconName="windows" Width="13" Height="13" Foreground="{StaticResource AccentBlueBrush}" />
+              <TextBlock Text="Restore Taskbar" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Classes="btn"
+                  ToolTip.Tip="Restore default Dock dimensions, typography, and status bar modules"
+                  Command="{Binding ResetDockDefaultsCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <ctrl:SvgIcon IconName="refresh" Width="13" Height="13" Foreground="{StaticResource TextSecondaryBrush}" />
+              <TextBlock Text="Reset Defaults" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Classes="btn btn-primary"
+                  Command="{Binding ToggleDockEnabledCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <ctrl:SvgIcon IconName="dock" Width="13" Height="13" Foreground="{StaticResource TextPrimaryBrush}" />
+              <TextBlock Text="Toggle Dock" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+        </StackPanel>
+      </Grid>
+
+      <!-- ==================== KARTU 1: MODE & PERILAKU DOCK ==================== -->
+      <Border Classes="gh-card">
+        <StackPanel Spacing="12">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <ctrl:SvgIcon IconName="rocket" Width="15" Height="15" Foreground="{StaticResource AccentGreenBrush}" />
+            <TextBlock Text="Dock Mode &amp; Behavior" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+          </StackPanel>
+
+          <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="20" RowSpacing="10">
+            <CheckBox Grid.Row="0" Grid.Column="0"
+                      IsChecked="{Binding Enabled, Mode=TwoWay}"
+                      Content="Enable Desktop Dock (floating bottom bar)" />
+            <CheckBox Grid.Row="0" Grid.Column="1"
+                      IsChecked="{Binding AutoHide, Mode=TwoWay}"
+                      Content="Auto-Hide Dock (smooth slide reveal at bottom edge)" />
+
+            <CheckBox Grid.Row="1" Grid.Column="0"
+                      IsChecked="{Binding AlwaysOnTop, Mode=TwoWay}"
+                      Content="Keep Dock Always on Top (Topmost)" />
+            <CheckBox Grid.Row="1" Grid.Column="1"
+                      IsChecked="{Binding HoverZoomEffect, Mode=TwoWay}"
+                      Content="Smooth hover lift &amp; zoom animation" />
+
+            <CheckBox Grid.Row="2" Grid.Column="0"
+                      IsChecked="{Binding ShowAppLabels, Mode=TwoWay}"
+                      Content="Show application names below dock icons" />
+            <CheckBox Grid.Row="2" Grid.Column="1"
+                      IsChecked="{Binding ShowRunningIndicator, Mode=TwoWay}"
+                      Content="Show running process indicator dot" />
+
+            <CheckBox Grid.Row="3" Grid.Column="0"
+                      IsChecked="{Binding ShowMiniLauncherInDock, Mode=TwoWay}"
+                      Content="Pin Launchpad icon inside Dock" />
+            <CheckBox Grid.Row="3" Grid.Column="1"
+                      IsChecked="{Binding HideWindowsTaskbar, Mode=TwoWay}"
+                      Content="Hide Windows Taskbar while Dock is active (auto-restored on exit)" />
+
+            <CheckBox Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="2"
+                      IsChecked="{Binding ShowWindowHoverPreview, Mode=TwoWay}"
+                      Content="Show live window highlight preview on hover (supports single &amp; multiple open windows)" />
+
+            <!-- Auto-Hide Reveal Delay (Instant 0 ms - 1000 ms) & Window Preview Size -->
+            <StackPanel Grid.Row="5" Grid.Column="0" Spacing="3" IsEnabled="{Binding AutoHide}" Margin="0,2,0,0">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="Auto-Hide Reveal Delay" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                <TextBlock Grid.Column="1" Text="{Binding AutoHideRevealDelayText}" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource AccentGreenBrush}" />
+              </Grid>
+              <Slider Minimum="0" Maximum="1000" TickFrequency="25" IsSnapToTickEnabled="True" Value="{Binding AutoHideRevealDelayMs, Mode=TwoWay}" />
+            </StackPanel>
+
+            <StackPanel Grid.Row="5" Grid.Column="1" Spacing="3" IsEnabled="{Binding ShowWindowHoverPreview}" Margin="0,2,0,0">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="Hover Highlight Preview Size" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                <TextBlock Grid.Column="1" Text="{Binding WindowPreviewSizeText}" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource AccentPurpleBrush}" />
+              </Grid>
+              <Slider Minimum="160" Maximum="420" TickFrequency="10" IsSnapToTickEnabled="True" Value="{Binding WindowPreviewWidth, Mode=TwoWay}" />
+            </StackPanel>
+
+            <Grid Grid.Row="6" Grid.ColumnSpan="2" ColumnDefinitions="170,280,*" ColumnSpacing="10" Margin="0,2,0,0">
+              <TextBlock Text="Dock Applications" VerticalAlignment="Center" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+              <ComboBox Grid.Column="1"
+                        HorizontalAlignment="Stretch"
+                        ItemsSource="{Binding ContentModes}"
+                        SelectedItem="{Binding ContentMode, Mode=TwoWay}">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate>
+                    <TextBlock Text="{Binding Converter={x:Static conv:UiConverters.DockContentModeToLabel}}" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+              <TextBlock Grid.Column="2"
+                         Text="Single click launches immediately without a Launch button."
+                         FontSize="10.5"
+                         Foreground="{StaticResource TextMutedBrush}"
+                         VerticalAlignment="Center" />
+            </Grid>
+
+            <Grid Grid.Row="7" Grid.ColumnSpan="2" ColumnDefinitions="170,280,*" ColumnSpacing="10"
+                  IsEnabled="{Binding ShowMiniLauncherInDock}">
+              <TextBlock Text="Launchpad Position" VerticalAlignment="Center" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+              <ComboBox Grid.Column="1"
+                        HorizontalAlignment="Stretch"
+                        ItemsSource="{Binding MiniLauncherPositions}"
+                        SelectedItem="{Binding MiniLauncherPosition, Mode=TwoWay}">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate>
+                    <TextBlock Text="{Binding Converter={x:Static conv:UiConverters.DockMiniLauncherPositionToLabel}}" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+              <TextBlock Grid.Column="2"
+                         Text="Place the pinned Launchpad icon at the left or right end of the Dock."
+                         FontSize="10.5"
+                         Foreground="{StaticResource TextMutedBrush}"
+                         VerticalAlignment="Center" />
+            </Grid>
+          </Grid>
+        </StackPanel>
+      </Border>
+
+      <!-- ==================== KARTU 2: UKURAN DOCK, IKON & FONT ==================== -->
+      <Border Classes="gh-card">
+        <StackPanel Spacing="12">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <ctrl:SvgIcon IconName="sliders" Width="15" Height="15" Foreground="{StaticResource AccentBlueBrush}" />
+            <TextBlock Text="Dock Dimensions, Icons &amp; Typography" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+          </StackPanel>
+
+          <Grid ColumnDefinitions="*,*" ColumnSpacing="24" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="12">
+
+            <!-- Icon Size -->
+            <StackPanel Grid.Row="0" Grid.Column="0" Spacing="3">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="App Icon Size" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                <TextBlock Grid.Column="1" Text="{Binding IconSize, StringFormat='{}{0} px'}" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource AccentBlueBrush}" />
+              </Grid>
+              <Slider Minimum="24" Maximum="64" TickFrequency="2" IsSnapToTickEnabled="True" Value="{Binding IconSize, Mode=TwoWay}" />
+            </StackPanel>
+
+            <!-- Dock Padding (Ukuran Dock / Density) -->
+            <StackPanel Grid.Row="0" Grid.Column="1" Spacing="3">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="Dock Padding (Overall Size)" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                <TextBlock Grid.Column="1" Text="{Binding DockPadding, StringFormat='{}{0} px'}" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource AccentBlueBrush}" />
+              </Grid>
+              <Slider Minimum="4" Maximum="20" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding DockPadding, Mode=TwoWay}" />
+            </StackPanel>
+
+            <!-- Icon Spacing -->
+            <StackPanel Grid.Row="1" Grid.Column="0" Spacing="3">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="Icon Spacing" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                <TextBlock Grid.Column="1" Text="{Binding IconSpacing, StringFormat='{}{0} px'}" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource AccentBlueBrush}" />
+              </Grid>
+              <Slider Minimum="2" Maximum="20" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding IconSpacing, Mode=TwoWay}" />
+            </StackPanel>
+
+            <!-- Max Dock Width % -->
+            <StackPanel Grid.Row="1" Grid.Column="1" Spacing="3">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="Max Dock Width (% of Screen)" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                <TextBlock Grid.Column="1" Text="{Binding MaxWidthPercent, StringFormat='{}{0}%'}" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource AccentBlueBrush}" />
+              </Grid>
+              <Slider Minimum="45" Maximum="98" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding MaxWidthPercent, Mode=TwoWay}" />
+            </StackPanel>
+
+            <!-- Status Bar Font Size -->
+            <StackPanel Grid.Row="2" Grid.Column="0" Spacing="3">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="Status Bar Font Size" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                <TextBlock Grid.Column="1" Text="{Binding StatusBarFontSize, StringFormat='{}{0:0.0} px'}" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource AccentPurpleBrush}" />
+              </Grid>
+              <Slider Minimum="9" Maximum="16" TickFrequency="0.5" IsSnapToTickEnabled="True" Value="{Binding StatusBarFontSize, Mode=TwoWay}" />
+            </StackPanel>
+
+            <!-- Dock Label Font Size -->
+            <StackPanel Grid.Row="2" Grid.Column="1" Spacing="3">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="Dock Icon Label Font Size" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                <TextBlock Grid.Column="1" Text="{Binding DockLabelFontSize, StringFormat='{}{0:0.0} px'}" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource AccentPurpleBrush}" />
+              </Grid>
+              <Slider Minimum="8" Maximum="14" TickFrequency="0.5" IsSnapToTickEnabled="True" Value="{Binding DockLabelFontSize, Mode=TwoWay}" />
+            </StackPanel>
+
+            <!-- Status Bar Height -->
+            <StackPanel Grid.Row="3" Grid.Column="0" Spacing="3">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="Attached Status Bar Height" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                <TextBlock Grid.Column="1" Text="{Binding StatusBarHeight, StringFormat='{}{0} px'}" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource AccentBlueBrush}" />
+              </Grid>
+              <Slider Minimum="22" Maximum="40" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding StatusBarHeight, Mode=TwoWay}" />
+            </StackPanel>
+
+            <!-- Corner Radius -->
+            <StackPanel Grid.Row="3" Grid.Column="1" Spacing="3">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="Dock Corner Radius" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                <TextBlock Grid.Column="1" Text="{Binding CornerRadius, StringFormat='{}{0} px'}" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource AccentBlueBrush}" />
+              </Grid>
+              <Slider Minimum="4" Maximum="24" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding CornerRadius, Mode=TwoWay}" />
+            </StackPanel>
+
+            <!-- Bottom Margin -->
+            <StackPanel Grid.Row="4" Grid.Column="0" Spacing="3">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="Bottom Screen Margin" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                <TextBlock Grid.Column="1" Text="{Binding BottomMargin, StringFormat='{}{0} px'}" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource AccentBlueBrush}" />
+              </Grid>
+              <Slider Minimum="0" Maximum="48" TickFrequency="2" IsSnapToTickEnabled="True" Value="{Binding BottomMargin, Mode=TwoWay}" />
+            </StackPanel>
+
+            <!-- Background Opacity -->
+            <StackPanel Grid.Row="4" Grid.Column="1" Spacing="3">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="Background Opacity" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                <TextBlock Grid.Column="1" Text="{Binding BackgroundOpacityPercent, StringFormat='{}{0}%'}" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource AccentBlueBrush}" />
+              </Grid>
+              <Slider Minimum="65" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding BackgroundOpacityPercent, Mode=TwoWay}" />
+            </StackPanel>
+
+          </Grid>
+        </StackPanel>
+      </Border>
+
+      <!-- ==================== KARTU 3: THIN STATUS BAR & MODULES ==================== -->
+      <Border Classes="gh-card">
+        <StackPanel Spacing="12">
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <ctrl:SvgIcon IconName="cpu" Width="15" Height="15" Foreground="{StaticResource AccentYellowBrush}" />
+              <TextBlock Text="Thin Status Bar Placement &amp; Modules" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="16">
+              <CheckBox IsChecked="{Binding ShowStatusBar, Mode=TwoWay}" Content="Show Status Bar" />
+              <CheckBox IsChecked="{Binding ShowSectionDividers, Mode=TwoWay}" Content="Show Section Dividers (|)" />
+            </StackPanel>
+          </Grid>
+
+          <!-- Pilihan Posisi Status Bar: menempel di Dock vs terpisah di atas layar (macOS / Ubuntu) -->
+          <Grid ColumnDefinitions="170,280,*" ColumnSpacing="10" IsEnabled="{Binding ShowStatusBar}">
+            <TextBlock Text="Status Bar Position" VerticalAlignment="Center" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+            <ComboBox Grid.Column="1"
+                      HorizontalAlignment="Stretch"
+                      ItemsSource="{Binding StatusBarPositions}"
+                      SelectedItem="{Binding StatusBarPosition, Mode=TwoWay}">
+              <ComboBox.ItemTemplate>
+                <DataTemplate>
+                  <TextBlock Text="{Binding Converter={x:Static conv:UiConverters.DockStatusBarPositionToLabel}}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+            <TextBlock Grid.Column="2"
+                       Text="Attach above the Dock capsule or detach to a full-width top screen bar."
+                       FontSize="10.5"
+                       Foreground="{StaticResource TextMutedBrush}"
+                       VerticalAlignment="Center" />
+          </Grid>
+
+          <!-- Sub-kartu modul per grup -->
+          <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="12"
+                IsEnabled="{Binding ShowStatusBar}">
+
+            <!-- Grup 1: System Monitor -->
+            <Border Grid.Row="0" Grid.Column="0" Classes="gh-subcard">
+              <StackPanel Spacing="7">
+                <TextBlock Text="SYSTEM MONITOR" FontSize="10" FontWeight="Bold" Foreground="{StaticResource TextMutedBrush}" />
+                <CheckBox IsChecked="{Binding ShowCpuMonitor, Mode=TwoWay}" Content="CPU Usage (%)" />
+                <CheckBox IsChecked="{Binding ShowRamMonitor, Mode=TwoWay}" Content="RAM Usage (%)" />
+                <CheckBox IsChecked="{Binding ShowStorageMonitor, Mode=TwoWay}" Content="Storage HDD/SSD/NVMe (Used/Total &amp; % Free)" />
+                <CheckBox IsChecked="{Binding ShowNetMonitor, Mode=TwoWay}" Content="Network Speed (Download &amp; Upload)" />
+              </StackPanel>
+            </Border>
+
+            <!-- Grup 2: Date & Time -->
+            <Border Grid.Row="0" Grid.Column="1" Classes="gh-subcard">
+              <StackPanel Spacing="7">
+                <TextBlock Text="DATE &amp; TIME" FontSize="10" FontWeight="Bold" Foreground="{StaticResource TextMutedBrush}" />
+                <CheckBox IsChecked="{Binding ShowDateTime, Mode=TwoWay}" Content="Show Date / Time" />
+                <CheckBox IsChecked="{Binding ShowDate, Mode=TwoWay}" IsEnabled="{Binding ShowDateTime}" Content="Include Day &amp; Date (e.g. Sat, 19 Dec)" />
+                <CheckBox IsChecked="{Binding Use24HourClock, Mode=TwoWay}" IsEnabled="{Binding ShowDateTime}" Content="Use 24-Hour Clock" />
+                <CheckBox IsChecked="{Binding ShowSeconds, Mode=TwoWay}" IsEnabled="{Binding ShowDateTime}" Content="Show Seconds" />
+              </StackPanel>
+            </Border>
+
+            <!-- Grup 3: System Quick Settings -->
+            <Border Grid.Row="1" Grid.Column="0" Classes="gh-subcard">
+              <StackPanel Spacing="7">
+                <TextBlock Text="SYSTEM QUICK SETTINGS (DIRECT IN BAR)" FontSize="10" FontWeight="Bold" Foreground="{StaticResource TextMutedBrush}" />
+                <CheckBox IsChecked="{Binding ShowWifiStatus, Mode=TwoWay}" Content="Wi-Fi / LAN Status &amp; SSID" />
+                <CheckBox IsChecked="{Binding ShowBluetoothStatus, Mode=TwoWay}" Content="Bluetooth Radio &amp; Connected Devices" />
+                <CheckBox IsChecked="{Binding ShowSoundStatus, Mode=TwoWay}" Content="Sound / Master Volume (Slider + Wheel)" />
+                <CheckBox IsChecked="{Binding ShowBatteryStatus, Mode=TwoWay}" Content="Battery Status (auto-hidden on desktop PCs)" />
+              </StackPanel>
+            </Border>
+
+            <!-- Grup 4: Quick Actions & Power -->
+            <Border Grid.Row="1" Grid.Column="1" Classes="gh-subcard">
+              <StackPanel Spacing="7">
+                <TextBlock Text="QUICK ACTIONS &amp; POWER" FontSize="10" FontWeight="Bold" Foreground="{StaticResource TextMutedBrush}" />
+                <CheckBox IsChecked="{Binding ShowQuickSettingsButton, Mode=TwoWay}" Content="Windows Quick Settings Button (Win+A)" />
+                <CheckBox IsChecked="{Binding ShowAppDockShortcuts, Mode=TwoWay}" Content="Open Full AppDock Shortcut" />
+                <CheckBox IsChecked="{Binding ShowPowerActions, Mode=TwoWay}" Content="Restart &amp; Shutdown Buttons (with confirmation popup)" />
+                <TextBlock Text="Tip: Scroll your mouse wheel over the Sound indicator in the status bar to adjust master volume quickly."
+                           FontSize="10.5"
+                           Foreground="{StaticResource TextMutedBrush}"
+                           TextWrapping="Wrap"
+                           Margin="0,2,0,0" />
+              </StackPanel>
+            </Border>
+
+          </Grid>
+        </StackPanel>
+      </Border>
+
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

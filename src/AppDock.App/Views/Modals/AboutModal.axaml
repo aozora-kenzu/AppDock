@@ -1,0 +1,244 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctrl="using:AppDock.App.Controls"
+             x:Class="AppDock.App.Views.Modals.AboutModal">
+  <Border Background="{StaticResource ModalBackdropBrush}">
+    <Border Width="600"
+            MaxHeight="610"
+            VerticalAlignment="Center"
+            HorizontalAlignment="Center"
+            Background="{StaticResource BgPanelBrush}"
+            BorderBrush="{StaticResource BorderMainBrush}"
+            BorderThickness="1"
+            CornerRadius="8"
+            Padding="20">
+      <Grid RowDefinitions="Auto,*,Auto" RowSpacing="12">
+
+        <!-- Header: Ikon + Nama App + Badge Versi + Tagline/Stack -->
+        <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto">
+          <Image Source="avares://AppDock/Assets/appicon.png"
+                 Width="48"
+                 Height="48"
+                 Margin="0,0,14,0" />
+          <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
+            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+              <TextBlock Text="AppDock"
+                         FontSize="17"
+                         FontWeight="Bold"
+                         Foreground="{StaticResource TextPrimaryBrush}"
+                         VerticalAlignment="Center" />
+              <Border Background="{StaticResource AccentBlueSoftBrush}"
+                      BorderBrush="{StaticResource AccentBlueBrush}"
+                      BorderThickness="1"
+                      CornerRadius="10"
+                      Padding="8,2"
+                      VerticalAlignment="Center">
+                <TextBlock Text="{Binding AppVersionDisplay}"
+                           FontSize="11"
+                           FontWeight="SemiBold"
+                           Foreground="{StaticResource AccentBlueBrush}" />
+              </Border>
+            </StackPanel>
+            <TextBlock Text="{Binding AboutSubtitleDisplay}"
+                       FontSize="11.5"
+                       Foreground="{StaticResource TextSecondaryBrush}"
+                       TextWrapping="Wrap" />
+            <TextBlock Text="{Binding AboutStackDisplay}"
+                       FontSize="10.5"
+                       Foreground="{StaticResource TextMutedBrush}" />
+          </StackPanel>
+          <Button Grid.Column="2"
+                  Classes="btn"
+                  Width="30"
+                  Padding="0"
+                  VerticalAlignment="Top"
+                  ToolTip.Tip="Close"
+                  Command="{Binding CloseAboutModalCommand}">
+            <ctrl:SvgIcon IconName="x" Width="14" Height="14" Foreground="{StaticResource TextSecondaryBrush}" />
+          </Button>
+        </Grid>
+
+        <!-- Konten Scrollable: Kartu Application Update + Tabel Metadata Kunci-Nilai -->
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+          <StackPanel Spacing="12" Margin="0,0,4,0">
+
+            <!-- Kartu Application Update -->
+            <Border Classes="gh-subcard" Padding="12">
+              <StackPanel Spacing="9">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                  <ctrl:SvgIcon IconName="download"
+                                Width="14"
+                                Height="14"
+                                Margin="0,0,8,0"
+                                Foreground="{StaticResource AccentGreenBrush}" />
+                  <TextBlock Grid.Column="1"
+                             Text="Application Update"
+                             FontSize="12.5"
+                             FontWeight="SemiBold"
+                             Foreground="{StaticResource TextPrimaryBrush}"
+                             VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="2"
+                             Text="{Binding AppVersionDisplay}"
+                             FontSize="11"
+                             Foreground="{StaticResource TextMutedBrush}"
+                             VerticalAlignment="Center" />
+                </Grid>
+
+                <TextBlock Text="{Binding UpdateStatusMessage}"
+                           FontSize="11.5"
+                           TextWrapping="Wrap"
+                           Foreground="{StaticResource TextSecondaryBrush}" />
+
+                <CheckBox IsChecked="{Binding AutoCheckUpdatesOnStartup, Mode=TwoWay}"
+                          FontSize="11.5"
+                          Content="Automatically check for updates on startup" />
+
+                <WrapPanel Orientation="Horizontal" ItemHeight="30">
+                  <Button Classes="btn"
+                          Margin="0,0,8,4"
+                          IsEnabled="{Binding !IsCheckingUpdate}"
+                          Command="{Binding CheckForUpdatesCommandCommand}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <ctrl:SvgIcon IconName="refresh" Width="12" Height="12" Foreground="{StaticResource AccentBlueBrush}" />
+                      <TextBlock Text="Check for Updates" VerticalAlignment="Center" />
+                    </StackPanel>
+                  </Button>
+
+                  <Button Classes="btn btn-success"
+                          Margin="0,0,8,4"
+                          IsVisible="{Binding CanSelfUpdate}"
+                          IsEnabled="{Binding !IsUpdatingApp}"
+                          Command="{Binding UpdateAndRestartCommand}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <ctrl:SvgIcon IconName="download" Width="12" Height="12" Foreground="{StaticResource AccentGreenBrush}" />
+                      <TextBlock Text="Update &amp; Restart" VerticalAlignment="Center" />
+                    </StackPanel>
+                  </Button>
+
+                  <Button Classes="btn btn-primary"
+                          Margin="0,0,8,4"
+                          IsVisible="{Binding HasReleaseUrl}"
+                          Content="Open Release Page"
+                          Command="{Binding OpenReleasePageCommand}" />
+                </WrapPanel>
+              </StackPanel>
+            </Border>
+
+            <!-- Tabel Metadata Kunci-Nilai tanpa garis bawah pada link/metadata -->
+            <Border Classes="gh-subcard" Padding="12">
+              <Grid ColumnDefinitions="118,*"
+                    RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto"
+                    RowSpacing="7">
+
+                <TextBlock Grid.Row="0" Grid.Column="0" Text="Version" Foreground="{StaticResource TextMutedBrush}" FontSize="11.5" />
+                <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding AppVersionDisplay}" Foreground="{StaticResource TextPrimaryBrush}" FontSize="11.5" FontWeight="SemiBold" />
+
+                <TextBlock Grid.Row="1" Grid.Column="0" Text="Developer" Foreground="{StaticResource TextMutedBrush}" FontSize="11.5" />
+                <TextBlock Grid.Row="1" Grid.Column="1" Text="Aozora Kenzu" Foreground="{StaticResource TextPrimaryBrush}" FontSize="11.5" />
+
+                <TextBlock Grid.Row="2" Grid.Column="0" Text="Organization" Foreground="{StaticResource TextMutedBrush}" FontSize="11.5" />
+                <TextBlock Grid.Row="2" Grid.Column="1" Text="AKZ Team" Foreground="{StaticResource TextPrimaryBrush}" FontSize="11.5" />
+
+                <TextBlock Grid.Row="3" Grid.Column="0" Text="Email" Foreground="{StaticResource TextMutedBrush}" FontSize="11.5" />
+                <Button Grid.Row="3" Grid.Column="1"
+                        Background="Transparent" BorderThickness="0" Padding="0" MinHeight="0"
+                        HorizontalAlignment="Left" Cursor="Hand"
+                        Command="{Binding OpenExternalLinkCommand}"
+                        CommandParameter="mailto:aozora@botsec.dev">
+                  <TextBlock Text="aozora@botsec.dev" Foreground="{StaticResource AccentBlueBrush}" FontSize="11.5" />
+                </Button>
+
+                <TextBlock Grid.Row="4" Grid.Column="0" Text="Website" Foreground="{StaticResource TextMutedBrush}" FontSize="11.5" />
+                <Button Grid.Row="4" Grid.Column="1"
+                        Background="Transparent" BorderThickness="0" Padding="0" MinHeight="0"
+                        HorizontalAlignment="Left" Cursor="Hand"
+                        Command="{Binding OpenExternalLinkCommand}"
+                        CommandParameter="https://botsec.dev">
+                  <TextBlock Text="https://botsec.dev" Foreground="{StaticResource AccentBlueBrush}" FontSize="11.5" />
+                </Button>
+
+                <TextBlock Grid.Row="5" Grid.Column="0" Text="Telegram" Foreground="{StaticResource TextMutedBrush}" FontSize="11.5" />
+                <Button Grid.Row="5" Grid.Column="1"
+                        Background="Transparent" BorderThickness="0" Padding="0" MinHeight="0"
+                        HorizontalAlignment="Left" Cursor="Hand"
+                        Command="{Binding OpenExternalLinkCommand}"
+                        CommandParameter="https://t.me/AozoraKZ">
+                  <TextBlock Text="@AozoraKZ" Foreground="{StaticResource AccentBlueBrush}" FontSize="11.5" />
+                </Button>
+
+                <TextBlock Grid.Row="6" Grid.Column="0" Text="GitHub" Foreground="{StaticResource TextMutedBrush}" FontSize="11.5" />
+                <Button Grid.Row="6" Grid.Column="1"
+                        Background="Transparent" BorderThickness="0" Padding="0" MinHeight="0"
+                        HorizontalAlignment="Left" Cursor="Hand"
+                        Command="{Binding OpenExternalLinkCommand}"
+                        CommandParameter="https://github.com/aozora-kenzu">
+                  <TextBlock Text="https://github.com/aozora-kenzu" Foreground="{StaticResource AccentBlueBrush}" FontSize="11.5" />
+                </Button>
+
+                <TextBlock Grid.Row="7" Grid.Column="0" Text="License" Foreground="{StaticResource TextMutedBrush}" FontSize="11.5" />
+                <TextBlock Grid.Row="7" Grid.Column="1" Text="MIT License (Copyright © 2026 Aozora Kenzu / AKZ Team)" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11.5" TextWrapping="Wrap" />
+
+                <TextBlock Grid.Row="8" Grid.Column="0" Text="Stack" Foreground="{StaticResource TextMutedBrush}" FontSize="11.5" />
+                <TextBlock Grid.Row="8" Grid.Column="1" Text="{Binding AboutStackDisplay}" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11.5" TextWrapping="Wrap" />
+
+                <TextBlock Grid.Row="9" Grid.Column="0" Text="App Folder" Foreground="{StaticResource TextMutedBrush}" FontSize="11.5" VerticalAlignment="Top" />
+                <Grid Grid.Row="9" Grid.Column="1" ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                  <SelectableTextBlock Text="{Binding AppFolderPath}" Foreground="{StaticResource TextPrimaryBrush}" FontSize="11" TextWrapping="Wrap" VerticalAlignment="Center" />
+                  <Button Grid.Column="1"
+                          Classes="btn-icon"
+                          ToolTip.Tip="Open App Folder in Explorer"
+                          Command="{Binding OpenRuntimeFolderCommand}"
+                          CommandParameter="{Binding AppFolderPath}">
+                    <ctrl:SvgIcon IconName="folder" Width="12" Height="12" Foreground="{StaticResource AccentBlueBrush}" />
+                  </Button>
+                </Grid>
+
+                <TextBlock Grid.Row="10" Grid.Column="0" Text="Data Folder" Foreground="{StaticResource TextMutedBrush}" FontSize="11.5" VerticalAlignment="Top" />
+                <Grid Grid.Row="10" Grid.Column="1" ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                  <SelectableTextBlock Text="{Binding DataFolderPath}" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" TextWrapping="Wrap" VerticalAlignment="Center" />
+                  <Button Grid.Column="1"
+                          Classes="btn-icon"
+                          ToolTip.Tip="Open Data Folder in Explorer"
+                          Command="{Binding OpenRuntimeFolderCommand}"
+                          CommandParameter="{Binding DataFolderPath}">
+                    <ctrl:SvgIcon IconName="folder" Width="12" Height="12" Foreground="{StaticResource AccentBlueBrush}" />
+                  </Button>
+                </Grid>
+              </Grid>
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
+
+        <!-- Tombol Aksi Bawah -->
+        <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto">
+          <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8">
+            <Button Classes="btn"
+                    Command="{Binding OpenExternalLinkCommand}"
+                    CommandParameter="https://github.com/aozora-kenzu">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <ctrl:SvgIcon IconName="github" Width="13" Height="13" Foreground="{StaticResource TextPrimaryBrush}" />
+                <TextBlock Text="GitHub Profile" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+
+            <Button Classes="btn"
+                    Command="{Binding OpenExternalLinkCommand}"
+                    CommandParameter="https://t.me/AozoraKZ">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <ctrl:SvgIcon IconName="send" Width="13" Height="13" Foreground="{StaticResource AccentBlueBrush}" />
+                <TextBlock Text="Telegram" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+          </StackPanel>
+
+          <Button Grid.Column="2"
+                  Classes="btn btn-primary"
+                  Content="Close"
+                  MinWidth="84"
+                  Command="{Binding CloseAboutModalCommand}" />
+        </Grid>
+
+      </Grid>
+    </Border>
+  </Border>
+</UserControl>

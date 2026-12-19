@@ -1,0 +1,238 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctrl="using:AppDock.App.Controls"
+             xmlns:conv="using:AppDock.App.Converters"
+             x:Class="AppDock.App.Views.LaunchpadSettingsView">
+
+  <!-- Halaman Pengaturan Khusus Launchpad (Compact Popup vs Fullscreen macOS + 3 Tab) -->
+  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="20,16">
+    <StackPanel Spacing="14" MaxWidth="960" HorizontalAlignment="Stretch">
+
+      <!-- ==================== HEADER HALAMAN ==================== -->
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+        <StackPanel Spacing="4">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <ctrl:SvgIcon IconName="launchpad" Width="18" Height="18" Foreground="{StaticResource AccentPurpleBrush}" VerticalAlignment="Center" />
+            <TextBlock Text="Launchpad Settings" FontSize="16" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
+            <Border Background="{StaticResource AccentBlueSoftBrush}"
+                    BorderBrush="{StaticResource AccentBlueBrush}"
+                    BorderThickness="1"
+                    CornerRadius="4"
+                    Padding="6,1"
+                    VerticalAlignment="Center">
+              <TextBlock Text="{Binding ModeBadgeText}"
+                         FontSize="10"
+                         FontWeight="Bold"
+                         Foreground="{StaticResource AccentBlueBrush}" />
+            </Border>
+          </StackPanel>
+          <TextBlock Text="1-click tabbed launcher (Start Menu, Pinned Apps, All Applications) available in Compact Popup or macOS-style Fullscreen mode."
+                     FontSize="11.5"
+                     Foreground="{StaticResource TextSecondaryBrush}"
+                     TextWrapping="Wrap" />
+        </StackPanel>
+
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <Button Classes="btn" Command="{Binding ResetDefaultsCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <ctrl:SvgIcon IconName="refresh" Width="13" Height="13" Foreground="{StaticResource TextSecondaryBrush}" />
+              <TextBlock Text="Reset Defaults" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Classes="btn btn-primary" Command="{Binding OpenLaunchpadCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <ctrl:SvgIcon IconName="launchpad" Width="13" Height="13" Foreground="{StaticResource TextPrimaryBrush}" />
+              <TextBlock Text="Open Launchpad" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+        </StackPanel>
+      </Grid>
+
+      <!-- ==================== KARTU 1: MODE TAMPILAN & PERILAKU ==================== -->
+      <Border Classes="gh-card">
+        <StackPanel Spacing="12">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <ctrl:SvgIcon IconName="rocket" Width="15" Height="15" Foreground="{StaticResource AccentGreenBrush}" />
+            <TextBlock Text="Display Mode &amp; Behavior" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+          </StackPanel>
+
+          <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="20" RowSpacing="10">
+
+            <Grid Grid.Row="0" Grid.ColumnSpan="2" ColumnDefinitions="170,290,*" ColumnSpacing="10">
+              <TextBlock Text="Launchpad Mode" VerticalAlignment="Center" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+              <ComboBox Grid.Column="1"
+                        HorizontalAlignment="Stretch"
+                        ItemsSource="{Binding DisplayModes}"
+                        SelectedItem="{Binding DisplayMode, Mode=TwoWay}">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate>
+                    <TextBlock Text="{Binding Converter={x:Static conv:UiConverters.LaunchpadDisplayModeToLabel}}" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+              <TextBlock Grid.Column="2"
+                         Text="Switch between floating compact popup or full-screen macOS Launchpad."
+                         FontSize="10.5"
+                         Foreground="{StaticResource TextMutedBrush}"
+                         VerticalAlignment="Center"
+                         TextWrapping="Wrap" />
+            </Grid>
+
+            <Grid Grid.Row="1" Grid.ColumnSpan="2" ColumnDefinitions="170,290,*" ColumnSpacing="10">
+              <TextBlock Text="Default Opening Tab" VerticalAlignment="Center" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+              <ComboBox Grid.Column="1"
+                        HorizontalAlignment="Stretch"
+                        ItemsSource="{Binding AvailableTabs}"
+                        SelectedItem="{Binding DefaultTab, Mode=TwoWay}">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate>
+                    <TextBlock Text="{Binding Converter={x:Static conv:UiConverters.LaunchpadTabToLabel}}" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+              <TextBlock Grid.Column="2"
+                         Text="Switch tabs anytime inside Launchpad using clicks or Ctrl+1 / Ctrl+2 / Ctrl+3."
+                         FontSize="10.5"
+                         Foreground="{StaticResource TextMutedBrush}"
+                         VerticalAlignment="Center"
+                         TextWrapping="Wrap" />
+            </Grid>
+
+            <CheckBox Grid.Row="2" Grid.Column="0"
+                      IsChecked="{Binding ShowAppLabels, Mode=TwoWay}"
+                      Content="Show application names below icons" />
+            <CheckBox Grid.Row="2" Grid.Column="1"
+                      IsChecked="{Binding ShowPinBadges, Mode=TwoWay}"
+                      Content="Show pinned / missing indicator dots" />
+
+            <CheckBox Grid.Row="3" Grid.Column="0"
+                      IsChecked="{Binding CloseOnLaunch, Mode=TwoWay}"
+                      Content="Automatically close Launchpad after launching an app" />
+            <CheckBox Grid.Row="3" Grid.Column="1"
+                      IsChecked="{Binding CloseOnBackdropClick, Mode=TwoWay}"
+                      Content="Close when clicking empty backdrop (Fullscreen mode)" />
+          </Grid>
+        </StackPanel>
+      </Border>
+
+      <!-- ==================== KARTU 2: UKURAN IKON, TILE & TEKS ==================== -->
+      <Border Classes="gh-card">
+        <StackPanel Spacing="12">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <ctrl:SvgIcon IconName="sliders" Width="15" Height="15" Foreground="{StaticResource AccentBlueBrush}" />
+            <TextBlock Text="Icons, Tiles &amp; Typography" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+          </StackPanel>
+
+          <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="24" RowSpacing="12">
+
+            <!-- Icon Size -->
+            <StackPanel Grid.Row="0" Grid.Column="0" Spacing="3">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="App Icon Size" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                <TextBlock Grid.Column="1" Text="{Binding IconSize, StringFormat='{}{0} px'}" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource AccentBlueBrush}" />
+              </Grid>
+              <Slider Minimum="28" Maximum="96" TickFrequency="2" IsSnapToTickEnabled="True" Value="{Binding IconSize, Mode=TwoWay}" />
+            </StackPanel>
+
+            <!-- Label Font Size -->
+            <StackPanel Grid.Row="0" Grid.Column="1" Spacing="3">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="App Name Font Size" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                <TextBlock Grid.Column="1" Text="{Binding LabelFontSize, StringFormat='{}{0:F1} px'}" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource AccentPurpleBrush}" />
+              </Grid>
+              <Slider Minimum="9" Maximum="18" TickFrequency="0.5" IsSnapToTickEnabled="True" Value="{Binding LabelFontSize, Mode=TwoWay}" />
+            </StackPanel>
+
+            <!-- Tile Width -->
+            <StackPanel Grid.Row="1" Grid.Column="0" Spacing="3">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="Tile Width" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                <TextBlock Grid.Column="1" Text="{Binding TileWidth, StringFormat='{}{0} px'}" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource AccentBlueBrush}" />
+              </Grid>
+              <Slider Minimum="84" Maximum="172" TickFrequency="2" IsSnapToTickEnabled="True" Value="{Binding TileWidth, Mode=TwoWay}" />
+            </StackPanel>
+
+            <!-- Tile Height -->
+            <StackPanel Grid.Row="1" Grid.Column="1" Spacing="3">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="Tile Height" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                <TextBlock Grid.Column="1" Text="{Binding TileHeight, StringFormat='{}{0} px'}" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource AccentBlueBrush}" />
+              </Grid>
+              <Slider Minimum="84" Maximum="172" TickFrequency="2" IsSnapToTickEnabled="True" Value="{Binding TileHeight, Mode=TwoWay}" />
+            </StackPanel>
+
+            <!-- Tile Spacing -->
+            <StackPanel Grid.Row="2" Grid.Column="0" Spacing="3">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="Grid Spacing Between Tiles" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                <TextBlock Grid.Column="1" Text="{Binding TileSpacing, StringFormat='{}{0} px'}" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource AccentBlueBrush}" />
+              </Grid>
+              <Slider Minimum="4" Maximum="28" TickFrequency="2" IsSnapToTickEnabled="True" Value="{Binding TileSpacing, Mode=TwoWay}" />
+            </StackPanel>
+
+            <!-- Background Opacity -->
+            <StackPanel Grid.Row="2" Grid.Column="1" Spacing="3">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="Background Opacity" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                <TextBlock Grid.Column="1" Text="{Binding BackgroundOpacityPercent, StringFormat='{}{0}%'}" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource AccentBlueBrush}" />
+              </Grid>
+              <Slider Minimum="60" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding BackgroundOpacityPercent, Mode=TwoWay}" />
+            </StackPanel>
+
+          </Grid>
+        </StackPanel>
+      </Border>
+
+      <!-- ==================== KARTU 3: UKURAN JENDELA & TATA LETAK ==================== -->
+      <Border Classes="gh-card">
+        <StackPanel Spacing="12">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <ctrl:SvgIcon IconName="dock" Width="15" Height="15" Foreground="{StaticResource AccentYellowBrush}" />
+            <TextBlock Text="Window Dimensions &amp; Surface" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+          </StackPanel>
+
+          <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="24" RowSpacing="12">
+
+            <!-- Compact Popup Width -->
+            <StackPanel Grid.Row="0" Grid.Column="0" Spacing="3" IsEnabled="{Binding IsCompactMode}">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="Compact Popup Width" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                <TextBlock Grid.Column="1" Text="{Binding PopupWidth, StringFormat='{}{0} px'}" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource AccentBlueBrush}" />
+              </Grid>
+              <Slider Minimum="520" Maximum="1200" TickFrequency="20" IsSnapToTickEnabled="True" Value="{Binding PopupWidth, Mode=TwoWay}" />
+            </StackPanel>
+
+            <!-- Compact Popup Height -->
+            <StackPanel Grid.Row="0" Grid.Column="1" Spacing="3" IsEnabled="{Binding IsCompactMode}">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="Compact Popup Height" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                <TextBlock Grid.Column="1" Text="{Binding PopupHeight, StringFormat='{}{0} px'}" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource AccentBlueBrush}" />
+              </Grid>
+              <Slider Minimum="400" Maximum="860" TickFrequency="20" IsSnapToTickEnabled="True" Value="{Binding PopupHeight, Mode=TwoWay}" />
+            </StackPanel>
+
+            <!-- Compact Corner Radius -->
+            <StackPanel Grid.Row="1" Grid.Column="0" Spacing="3" IsEnabled="{Binding IsCompactMode}">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="Compact Popup Corner Radius" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                <TextBlock Grid.Column="1" Text="{Binding CornerRadius, StringFormat='{}{0} px'}" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource AccentBlueBrush}" />
+              </Grid>
+              <Slider Minimum="4" Maximum="24" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding CornerRadius, Mode=TwoWay}" />
+            </StackPanel>
+
+            <!-- Fullscreen Content Width % -->
+            <StackPanel Grid.Row="1" Grid.Column="1" Spacing="3" IsEnabled="{Binding IsFullscreenMode}">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="Fullscreen Grid Width (% of Screen)" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                <TextBlock Grid.Column="1" Text="{Binding FullscreenContentWidthPercent, StringFormat='{}{0}%'}" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource AccentPurpleBrush}" />
+              </Grid>
+              <Slider Minimum="50" Maximum="96" TickFrequency="2" IsSnapToTickEnabled="True" Value="{Binding FullscreenContentWidthPercent, Mode=TwoWay}" />
+            </StackPanel>
+
+          </Grid>
+        </StackPanel>
+      </Border>
+
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

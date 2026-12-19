@@ -1,0 +1,83 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctrl="using:AppDock.App.Controls"
+             xmlns:conv="using:AppDock.App.Converters"
+             x:Class="AppDock.App.Views.Modals.QuickPickerModal">
+  <Border Background="{StaticResource ModalBackdropBrush}">
+    <Border Width="620"
+            MaxHeight="580"
+            VerticalAlignment="Center"
+            HorizontalAlignment="Center"
+            Background="{StaticResource BgPanelBrush}"
+            BorderBrush="{StaticResource BorderMainBrush}"
+            BorderThickness="1"
+            CornerRadius="8"
+            Padding="20">
+      <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="12">
+
+        <!-- Header -->
+        <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto">
+          <ctrl:SvgIcon IconName="check-circle" Width="18" Height="18" Margin="0,0,10,0" Foreground="{StaticResource AccentGreenBrush}" />
+          <StackPanel Grid.Column="1" Spacing="2">
+            <TextBlock Text="{Binding QuickPickerTitle}" FontSize="15" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" />
+            <TextBlock Text="{Binding QuickPickerSubtitle}" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
+          </StackPanel>
+          <Button Grid.Column="2" Classes="btn-icon" ToolTip.Tip="Close" Command="{Binding CloseQuickPickerCommand}">
+            <ctrl:SvgIcon IconName="x" Width="14" Height="14" Foreground="{StaticResource TextSecondaryBrush}" />
+          </Button>
+        </Grid>
+
+        <!-- Quick Actions -->
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8">
+          <Button Classes="btn" Content="Select All" Command="{Binding SelectAllPickerCandidatesCommand}" />
+          <Button Classes="btn" Content="Select None" Command="{Binding SelectNonePickerCandidatesCommand}" />
+        </StackPanel>
+
+        <!-- Candidates List -->
+        <Border Grid.Row="2" Classes="gh-subcard" Padding="6">
+          <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <ItemsControl ItemsSource="{Binding PickerCandidates}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Border Background="{StaticResource BgPanelBrush}"
+                          BorderBrush="{StaticResource BorderSubtleBrush}"
+                          BorderThickness="1"
+                          CornerRadius="4"
+                          Padding="10,8"
+                          Margin="0,0,0,6">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                      <CheckBox Grid.Column="0" IsChecked="{Binding IsSelected, Mode=TwoWay}" VerticalAlignment="Center" />
+                      <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding DisplayName}" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                        <TextBlock Text="{Binding RelativeDisplayPath}" FontSize="10.5" Foreground="{StaticResource TextMutedBrush}" TextTrimming="CharacterEllipsis" />
+                      </StackPanel>
+                      <Border Grid.Column="2"
+                              Background="{StaticResource BgDarkerBrush}"
+                              BorderBrush="{StaticResource BorderMainBrush}"
+                              BorderThickness="1"
+                              CornerRadius="4"
+                              Padding="6,2"
+                              VerticalAlignment="Center">
+                        <TextBlock Text="{Binding TargetKind, Converter={x:Static conv:UiConverters.TargetKindToLabel}}"
+                                   FontSize="10"
+                                   FontWeight="Bold"
+                                   Foreground="{Binding TargetKind, Converter={x:Static conv:UiConverters.TargetKindToBrush}}" />
+                      </Border>
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </Border>
+
+        <!-- Footer -->
+        <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+          <Button Classes="btn" Content="Cancel" MinWidth="84" Command="{Binding CloseQuickPickerCommand}" />
+          <Button Classes="btn btn-primary" Content="Add Selected to Dock" MinWidth="156" Command="{Binding ConfirmQuickPickerCommand}" />
+        </StackPanel>
+
+      </Grid>
+    </Border>
+  </Border>
+</UserControl>

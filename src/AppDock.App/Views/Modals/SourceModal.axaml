@@ -1,0 +1,113 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctrl="using:AppDock.App.Controls"
+             x:Class="AppDock.App.Views.Modals.SourceModal">
+  <Border Background="{StaticResource ModalBackdropBrush}">
+    <Border Width="590"
+            MaxHeight="630"
+            VerticalAlignment="Center"
+            HorizontalAlignment="Center"
+            Background="{StaticResource BgPanelBrush}"
+            BorderBrush="{StaticResource BorderMainBrush}"
+            BorderThickness="1"
+            CornerRadius="8"
+            Padding="20">
+      <Grid RowDefinitions="Auto,*,Auto" RowSpacing="12">
+
+        <!-- Header -->
+        <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto">
+          <ctrl:SvgIcon IconName="folder-library" Width="18" Height="18" Margin="0,0,10,0" Foreground="{StaticResource AccentBlueBrush}" />
+          <StackPanel Grid.Column="1" Spacing="2">
+            <TextBlock Text="{Binding SourceModalTitle}" FontSize="15" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" />
+            <TextBlock Text="Configure Batch Auto-Scan or Single App Folder scanning rules" FontSize="11" Foreground="{StaticResource TextMutedBrush}" />
+          </StackPanel>
+          <Button Grid.Column="2" Classes="btn-icon" ToolTip.Tip="Close" Command="{Binding CloseSourceModalCommand}">
+            <ctrl:SvgIcon IconName="x" Width="14" Height="14" Foreground="{StaticResource TextSecondaryBrush}" />
+          </Button>
+        </Grid>
+
+        <!-- Form -->
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+          <StackPanel Spacing="11" Margin="0,0,4,0">
+
+            <!-- Mode Selector -->
+            <Border Classes="gh-subcard" Padding="10">
+              <StackPanel Spacing="6">
+                <TextBlock Text="Scan Mode" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                  <RadioButton Grid.Column="0"
+                               GroupName="ScanModeGroup"
+                               IsChecked="{Binding SourceIsBatchMode, Mode=TwoWay}"
+                               Content="Batch Folder (Auto-Scan all apps)" />
+                  <RadioButton Grid.Column="1"
+                               GroupName="ScanModeGroup"
+                               IsChecked="{Binding !SourceIsBatchMode, Mode=OneWay}"
+                               Content="Single App Folder (Quick Picker)" />
+                </Grid>
+              </StackPanel>
+            </Border>
+
+            <StackPanel Spacing="4">
+              <TextBlock Text="Folder Path" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                <TextBox Text="{Binding SourceFolderPath, Mode=TwoWay}" PlaceholderText="e.g. D:\PortableApps or C:\Tools\WinFTP" />
+                <Button Grid.Column="1" Classes="btn" Content="Browse..." Click="OnBrowseFolderClick" />
+              </Grid>
+            </StackPanel>
+
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+              <StackPanel Grid.Column="0" Spacing="4">
+                <TextBlock Text="Source Label" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                <TextBox Text="{Binding SourceName, Mode=TwoWay}" PlaceholderText="e.g. Portable Tools" />
+              </StackPanel>
+              <StackPanel Grid.Column="1" Spacing="4">
+                <TextBlock Text="Default Category" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                <TextBox Text="{Binding SourceDefaultCategory, Mode=TwoWay}" PlaceholderText="Portable" />
+              </StackPanel>
+            </Grid>
+
+            <Grid ColumnDefinitions="160,*" ColumnSpacing="10">
+              <StackPanel Grid.Column="0" Spacing="4">
+                <TextBlock Text="Max Scan Depth" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                <ComboBox HorizontalAlignment="Stretch"
+                          ItemsSource="{Binding DepthOptions}"
+                          SelectedItem="{Binding SourceMaxDepth, Mode=TwoWay}" />
+              </StackPanel>
+              <StackPanel Grid.Column="1" VerticalAlignment="Bottom" Spacing="6">
+                <CheckBox IsChecked="{Binding SourceAutoWatch, Mode=TwoWay}"
+                          Content="Auto-Watch folder for newly added apps" />
+                <CheckBox IsChecked="{Binding SourceAutoCategory, Mode=TwoWay}"
+                          Content="Auto-categorize from first subfolder name (Batch mode)" />
+              </StackPanel>
+            </Grid>
+
+            <!-- Extension Filters -->
+            <Border Classes="gh-subcard" Padding="10">
+              <StackPanel Spacing="8">
+                <TextBlock Text="Included Target Extensions (Smart Filter automatically skips uninstallers, crashpad, updaters, bin/obj)"
+                           FontSize="11"
+                           Foreground="{StaticResource TextSecondaryBrush}"
+                           TextWrapping="Wrap" />
+                <WrapPanel Orientation="Horizontal">
+                  <CheckBox Margin="0,0,16,4" IsChecked="{Binding SourceIncludeExe, Mode=TwoWay}" Content=".exe" />
+                  <CheckBox Margin="0,0,16,4" IsChecked="{Binding SourceIncludeLnk, Mode=TwoWay}" Content=".lnk" />
+                  <CheckBox Margin="0,0,16,4" IsChecked="{Binding SourceIncludeBatCmd, Mode=TwoWay}" Content=".bat / .cmd" />
+                  <CheckBox Margin="0,0,16,4" IsChecked="{Binding SourceIncludePs1, Mode=TwoWay}" Content=".ps1" />
+                  <CheckBox Margin="0,0,16,4" IsChecked="{Binding SourceIncludeUrl, Mode=TwoWay}" Content=".url" />
+                </WrapPanel>
+              </StackPanel>
+            </Border>
+
+          </StackPanel>
+        </ScrollViewer>
+
+        <!-- Footer -->
+        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+          <Button Classes="btn" Content="Cancel" MinWidth="84" Command="{Binding CloseSourceModalCommand}" />
+          <Button Classes="btn btn-primary" Content="Save &amp; Scan Now" MinWidth="136" Command="{Binding SaveAndScanSourceCommand}" />
+        </StackPanel>
+
+      </Grid>
+    </Border>
+  </Border>
+</UserControl>

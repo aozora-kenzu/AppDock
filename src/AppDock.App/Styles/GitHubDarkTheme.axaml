@@ -1,0 +1,552 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <Styles.Resources>
+    <!-- Font tunggal Ioskeley Mono (embedded AvaloniaResource) -->
+    <FontFamily x:Key="AppMonoFont">avares://AppDock/Assets/Fonts#Ioskeley Mono</FontFamily>
+
+    <!-- Palet warna ketat GitHub Dark (sesuai AGENTS.md) -->
+    <SolidColorBrush x:Key="BgBaseBrush" Color="#0d1117" />
+    <SolidColorBrush x:Key="BgPanelBrush" Color="#161b22" />
+    <SolidColorBrush x:Key="BgDarkerBrush" Color="#010409" />
+    <SolidColorBrush x:Key="BgHoverBrush" Color="#21262d" />
+    <SolidColorBrush x:Key="ModalBackdropBrush" Color="#CC010409" />
+
+    <SolidColorBrush x:Key="BorderMainBrush" Color="#30363d" />
+    <SolidColorBrush x:Key="BorderSubtleBrush" Color="#21262d" />
+
+    <SolidColorBrush x:Key="TextPrimaryBrush" Color="#e6edf3" />
+    <SolidColorBrush x:Key="TextSecondaryBrush" Color="#8b949e" />
+    <SolidColorBrush x:Key="TextMutedBrush" Color="#7d8590" />
+
+    <SolidColorBrush x:Key="AccentBlueBrush" Color="#58a6ff" />
+    <SolidColorBrush x:Key="AccentBlueSolidBrush" Color="#2f81f7" />
+    <SolidColorBrush x:Key="AccentGreenBrush" Color="#3fb950" />
+    <SolidColorBrush x:Key="AccentRedBrush" Color="#f85149" />
+    <SolidColorBrush x:Key="AccentOrangeBrush" Color="#d29922" />
+    <SolidColorBrush x:Key="AccentPurpleBrush" Color="#bc8cff" />
+    <SolidColorBrush x:Key="AccentYellowBrush" Color="#e3b341" />
+
+    <SolidColorBrush x:Key="AccentBlueSoftBrush" Color="#2458a6ff" />
+    <SolidColorBrush x:Key="AccentGreenSoftBrush" Color="#223fb950" />
+    <SolidColorBrush x:Key="AccentRedSoftBrush" Color="#24f85149" />
+    <SolidColorBrush x:Key="AccentOrangeSoftBrush" Color="#24d29922" />
+    <SolidColorBrush x:Key="AccentPurpleSoftBrush" Color="#24bc8cff" />
+  </Styles.Resources>
+
+  <!-- Tipografi global Ioskeley Mono -->
+  <Style Selector="Window">
+    <Setter Property="FontFamily" Value="{StaticResource AppMonoFont}" />
+    <Setter Property="FontSize" Value="12.5" />
+    <Setter Property="Background" Value="{StaticResource BgBaseBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+  </Style>
+
+  <Style Selector="TextBlock">
+    <Setter Property="FontFamily" Value="{StaticResource AppMonoFont}" />
+  </Style>
+
+  <Style Selector="SelectableTextBlock">
+    <Setter Property="FontFamily" Value="{StaticResource AppMonoFont}" />
+  </Style>
+
+  <Style Selector="TextBox">
+    <Setter Property="FontFamily" Value="{StaticResource AppMonoFont}" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Background" Value="{StaticResource BgDarkerBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource BorderMainBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="Padding" Value="9,6" />
+    <Setter Property="MinHeight" Value="30" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="SelectionBrush" Value="{StaticResource AccentBlueSolidBrush}" />
+    <Setter Property="CaretBrush" Value="{StaticResource AccentBlueBrush}" />
+  </Style>
+
+  <Style Selector="TextBox:pointerover /template/ Border#PART_BorderElement">
+    <Setter Property="BorderBrush" Value="{StaticResource TextMutedBrush}" />
+    <Setter Property="Background" Value="{StaticResource BgDarkerBrush}" />
+  </Style>
+
+  <Style Selector="TextBox:focus /template/ Border#PART_BorderElement">
+    <Setter Property="BorderBrush" Value="{StaticResource AccentBlueBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Background" Value="{StaticResource BgDarkerBrush}" />
+  </Style>
+
+  <!-- Search bar terpadu: satu border melingkupi ikon search, input teks, dan tombol clear -->
+  <Style Selector="Border.search-box-shell">
+    <Setter Property="Background" Value="{StaticResource BgDarkerBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource BorderMainBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="5" />
+  </Style>
+
+  <Style Selector="Border.search-box-shell:pointerover">
+    <Setter Property="BorderBrush" Value="{StaticResource TextMutedBrush}" />
+  </Style>
+
+  <Style Selector="Border.search-box-shell:focus-within">
+    <Setter Property="BorderBrush" Value="{StaticResource AccentBlueBrush}" />
+  </Style>
+
+  <Style Selector="TextBox.search-input">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="Padding" Value="8,5,6,5" />
+  </Style>
+
+  <Style Selector="TextBox.search-input:pointerover /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
+
+  <Style Selector="TextBox.search-input:focus /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
+
+  <Style Selector="ComboBox">
+    <Setter Property="FontFamily" Value="{StaticResource AppMonoFont}" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Background" Value="{StaticResource BgDarkerBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource BorderMainBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="Padding" Value="9,5" />
+    <Setter Property="MinHeight" Value="30" />
+  </Style>
+
+  <Style Selector="ComboBox:pointerover /template/ Border#Background">
+    <Setter Property="BorderBrush" Value="{StaticResource TextMutedBrush}" />
+    <Setter Property="Background" Value="{StaticResource BgHoverBrush}" />
+  </Style>
+
+  <Style Selector="CheckBox">
+    <Setter Property="FontFamily" Value="{StaticResource AppMonoFont}" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+  </Style>
+
+  <!-- ==================== TOMBOL GAYA ZED.DEV (TANPA KILATAN PUTIH HOVER) ==================== -->
+  <Style Selector="Button.btn">
+    <Setter Property="FontFamily" Value="{StaticResource AppMonoFont}" />
+    <Setter Property="FontSize" Value="11.5" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="Height" Value="30" />
+    <Setter Property="Padding" Value="10,0" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="Background" Value="{StaticResource BgHoverBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource BorderMainBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+
+  <Style Selector="Button.btn:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource BorderMainBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource TextMutedBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+  </Style>
+
+  <Style Selector="Button.btn:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource BgPanelBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource AccentBlueBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+  </Style>
+
+  <Style Selector="Button.btn:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource BgHoverBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource BorderSubtleBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
+    <Setter Property="Opacity" Value="0.55" />
+  </Style>
+
+  <Style Selector="Button.btn-icon">
+    <Setter Property="Width" Value="28" />
+    <Setter Property="Height" Value="28" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+
+  <Style Selector="Button.btn-icon:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource BgHoverBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource BorderMainBrush}" />
+  </Style>
+
+  <Style Selector="Button.btn-primary">
+    <Setter Property="Background" Value="{StaticResource AccentBlueSolidBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource AccentBlueBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+  </Style>
+
+  <Style Selector="Button.btn-primary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource AccentBlueBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource AccentBlueBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource BgDarkerBrush}" />
+  </Style>
+
+  <Style Selector="Button.btn-success">
+    <Setter Property="Background" Value="{StaticResource AccentGreenSoftBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource AccentGreenBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource AccentGreenBrush}" />
+  </Style>
+
+  <Style Selector="Button.btn-success:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource AccentGreenBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource AccentGreenBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource BgDarkerBrush}" />
+  </Style>
+
+  <Style Selector="Button.btn-danger">
+    <Setter Property="Background" Value="{StaticResource AccentRedSoftBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource AccentRedBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource AccentRedBrush}" />
+  </Style>
+
+  <Style Selector="Button.btn-danger:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource AccentRedBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource AccentRedBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource BgDarkerBrush}" />
+  </Style>
+
+  <Style Selector="Button.btn-warning">
+    <Setter Property="Background" Value="{StaticResource AccentOrangeSoftBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource AccentOrangeBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource AccentYellowBrush}" />
+  </Style>
+
+  <Style Selector="Button.btn-warning:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource AccentOrangeBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource AccentOrangeBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource BgDarkerBrush}" />
+  </Style>
+
+  <!-- Sidebar Nav Item -->
+  <Style Selector="Button.nav-item">
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Height" Value="30" />
+    <Setter Property="Padding" Value="9,0" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+
+  <Style Selector="Button.nav-item:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource BgHoverBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+  </Style>
+
+  <Style Selector="Button.nav-item.active /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource AccentBlueSoftBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource AccentBlueBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+  </Style>
+
+  <!-- Titlebar Window Controls -->
+  <Style Selector="Button.win-ctrl">
+    <Setter Property="Width" Value="40" />
+    <Setter Property="Height" Value="34" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+
+  <Style Selector="Button.win-ctrl:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource BgHoverBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+  </Style>
+
+  <Style Selector="Button.win-close:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource AccentRedBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource BgDarkerBrush}" />
+  </Style>
+
+  <!-- Cards & App Tiles -->
+  <Style Selector="Border.gh-card">
+    <Setter Property="Background" Value="{StaticResource BgPanelBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource BorderMainBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="Padding" Value="14" />
+  </Style>
+
+  <Style Selector="Border.gh-subcard">
+    <Setter Property="Background" Value="{StaticResource BgDarkerBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource BorderSubtleBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="5" />
+    <Setter Property="Padding" Value="10" />
+  </Style>
+
+  <Style Selector="Border.app-tile">
+    <Setter Property="Background" Value="{StaticResource BgPanelBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource BorderMainBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="Padding" Value="12" />
+  </Style>
+
+  <Style Selector="Border.app-tile:pointerover">
+    <Setter Property="Background" Value="#1c222b" />
+    <Setter Property="BorderBrush" Value="{StaticResource AccentBlueBrush}" />
+  </Style>
+
+  <Style Selector="Window:not(.reduced-motion) Border.app-tile">
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="BorderBrush" Duration="0:0:0.14" />
+        <BrushTransition Property="Background" Duration="0:0:0.14" />
+      </Transitions>
+    </Setter>
+  </Style>
+
+  <!-- Kotak Ikon Launchpad (1x klik langsung launch, ukuran dinamis dari LaunchpadSettings) -->
+  <Style Selector="Button.mini-app-tile">
+    <Setter Property="Padding" Value="8,10,8,8" />
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="Background" Value="{StaticResource BgPanelBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource BorderSubtleBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="VerticalContentAlignment" Value="Stretch" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+
+  <Style Selector="Button.mini-app-tile.fullscreen-tile">
+    <Setter Property="Background" Value="#22161b22" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+  </Style>
+
+  <Style Selector="Button.mini-app-tile:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#2430363d" />
+    <Setter Property="BorderBrush" Value="{StaticResource AccentBlueBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+  </Style>
+
+  <Style Selector="Button.mini-app-tile:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource AccentBlueSoftBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource AccentBlueBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+  </Style>
+
+  <Style Selector="Window:not(.reduced-motion) Button.mini-app-tile /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="BorderBrush" Duration="0:0:0.12" />
+        <BrushTransition Property="Background" Duration="0:0:0.12" />
+      </Transitions>
+    </Setter>
+  </Style>
+
+  <!-- Pill Tab untuk 3 Tab Launchpad (Start Menu / Pinned Apps / All Applications) -->
+  <Style Selector="Button.launchpad-tab">
+    <Setter Property="FontFamily" Value="{StaticResource AppMonoFont}" />
+    <Setter Property="FontSize" Value="11.5" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="Height" Value="28" />
+    <Setter Property="Padding" Value="11,0" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+
+  <Style Selector="Button.launchpad-tab:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource BgHoverBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+  </Style>
+
+  <Style Selector="Button.launchpad-tab.active">
+    <Setter Property="Background" Value="{StaticResource AccentBlueSoftBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource AccentBlueBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+  </Style>
+
+  <Style Selector="Button.launchpad-tab.active:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource AccentBlueSoftBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource AccentBlueBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+  </Style>
+
+  <!-- ==================== MACOS-STYLE DOCK & ATTACHED THIN STATUS BAR ==================== -->
+  <Style Selector="Button.dock-status-btn">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="Padding" Value="5,2" />
+    <Setter Property="MinHeight" Value="20" />
+    <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+
+  <Style Selector="Button.dock-status-btn:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource BgHoverBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+  </Style>
+
+  <Style Selector="Button.dock-status-btn:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource AccentBlueSoftBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+  </Style>
+
+  <Style Selector="Button.dock-app-tile">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Padding" Value="6,5" />
+    <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="RenderTransformOrigin" Value="50%,100%" />
+    <Setter Property="RenderTransform" Value="scale(1) translateY(0px)" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+
+  <Style Selector="Button.dock-app-tile:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#2430363d" />
+    <Setter Property="BorderBrush" Value="{StaticResource AccentBlueBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+  </Style>
+
+  <Style Selector="Button.dock-app-tile:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource AccentBlueSoftBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource AccentBlueBrush}" />
+  </Style>
+
+  <Style Selector="Window:not(.reduced-motion) Button.dock-app-tile.hover-zoom">
+    <Setter Property="Transitions">
+      <Transitions>
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.14" />
+      </Transitions>
+    </Setter>
+  </Style>
+
+  <Style Selector="Button.dock-app-tile.hover-zoom:pointerover">
+    <Setter Property="ZIndex" Value="10" />
+    <Setter Property="RenderTransform" Value="scale(1.10) translateY(-3px)" />
+  </Style>
+
+  <!-- Kartu Preview Jendela (Live Hover Highlight di atas ikon Dock, single & multi-window) -->
+  <Style Selector="Border.dock-preview-card">
+    <Setter Property="Background" Value="#161b22" />
+    <Setter Property="BorderBrush" Value="#2b313a" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="9" />
+    <Setter Property="Padding" Value="8" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+
+  <Style Selector="Border.dock-preview-card:pointerover">
+    <Setter Property="Background" Value="#212730" />
+    <Setter Property="BorderBrush" Value="{StaticResource AccentBlueBrush}" />
+  </Style>
+
+  <Style Selector="Window:not(.reduced-motion) Border.dock-preview-card">
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Background" Duration="0:0:0.12" />
+        <BrushTransition Property="BorderBrush" Duration="0:0:0.12" />
+      </Transitions>
+    </Setter>
+  </Style>
+
+  <Style Selector="Button.preview-close-btn">
+    <Setter Property="Width" Value="20" />
+    <Setter Property="Height" Value="20" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+
+  <Style Selector="Button.preview-close-btn:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#da3633" />
+    <Setter Property="Foreground" Value="#ffffff" />
+  </Style>
+
+  <!-- Slider GitHub Dark di halaman pengaturan Dock & Volume Flyout -->
+  <Style Selector="Slider">
+    <Setter Property="Foreground" Value="{StaticResource AccentBlueBrush}" />
+  </Style>
+
+  <!-- ToolTip GitHub Dark non-blocking -->
+  <Style Selector="ToolTip">
+    <Setter Property="IsHitTestVisible" Value="False" />
+    <Setter Property="FontFamily" Value="{StaticResource AppMonoFont}" />
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="Background" Value="{StaticResource BgPanelBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource BorderMainBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+    <Setter Property="Padding" Value="8,5" />
+  </Style>
+
+  <!-- Indikator spinner saat scanning / update -->
+  <Style Selector="Border.spin-ring">
+    <Setter Property="Width" Value="13" />
+    <Setter Property="Height" Value="13" />
+    <Setter Property="CornerRadius" Value="7" />
+    <Setter Property="BorderThickness" Value="2,2,0,0" />
+    <Setter Property="BorderBrush" Value="{StaticResource AccentBlueBrush}" />
+    <Setter Property="RenderTransformOrigin" Value="50%,50%" />
+  </Style>
+
+  <Style Selector="Window:not(.reduced-motion) Border.spin-ring">
+    <Style.Animations>
+      <Animation Duration="0:0:0.85" IterationCount="INFINITE">
+        <KeyFrame Cue="0%">
+          <Setter Property="RotateTransform.Angle" Value="0" />
+        </KeyFrame>
+        <KeyFrame Cue="100%">
+          <Setter Property="RotateTransform.Angle" Value="360" />
+        </KeyFrame>
+      </Animation>
+    </Style.Animations>
+  </Style>
+
+  <Style Selector="Window.reduced-motion Border.spin-ring">
+    <Setter Property="BorderThickness" Value="2" />
+    <Setter Property="Opacity" Value="0.85" />
+  </Style>
+
+</Styles>

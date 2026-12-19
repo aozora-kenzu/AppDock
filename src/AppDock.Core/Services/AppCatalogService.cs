@@ -1,0 +1,539 @@
+using AppDock.Core.Models;
+
+namespace AppDock.Core.Services;
+
+public sealed class SourceScanSummary
+{
+    public int Added { get; set; }
+    public int Updated { get; set; }
+    public int Skipped { get; set; }
+    public int MissingMarked { get; set; }
+    public int TotalDiscovered { get; set; }
+}
+
+// Mengelola katalog aplikasi, sumber scan Batch/Single, deduplikasi, perlindungan editan user, reorder, dan pencarian fuzzy
+public sealed class AppCatalogService
+{
+    private readonly PortableStorageService _storage;
+    private readonly ShortcutResolverService _resolver;
+    private readonly FolderScannerService _scanner;
+    private readonly LogService _log;
+
+    public List<AppEntry> Apps { get; private set; } = [];
+    public List<ScanSource> Sources { get; private set; } = [];
+    public AppSettings Settings { get; private set; } = new();
+
+    public AppCatalogService(
+        PortableStorageService storage,
+        ShortcutResolverService resolver,
+        FolderScannerService scanner,
+        LogService log)
+    {
+        _storage = storage;
+        _resolver = resolver;
+        _scanner = scanner;
+        _log = log;
+    }
+
+    public void LoadAll()
+    {
+        Settings = _storage.LoadSettings();
+        Apps = _storage.LoadApps();
+        Sources = _storage.LoadSources();
+        NormalizeSortOrders();
+        RefreshMissingFlags();
+        _log.Info("Catalog", $"Loaded {Apps.Count} app(s) and {Sources.Count} scan source(s).");
+    }
+
+    public void SaveAll()
+    {
+        _storage.SaveSettings(Settings);
+        _storage.SaveApps(Apps);
+        _storage.SaveSources(Sources);
+    }
+
+    public void SaveSettings() => _storage.SaveSettings(Settings);
+
+    public AppEntry? AddOrUpdateFromFile(string filePath, string? categoryOverride = null, string? sourceId = null)
+    {
+        if (!File.Exists(filePath) || !ShortcutResolverService.IsSupportedFile(filePath))
+        {
+            return null;
+        }
+
+        var resolved = _resolver.Resolve(filePath);
+        return UpsertResolved(
+            resolved.DisplayName,
+            resolved.TargetPath,
+            resolved.OriginPath,
+            resolved.Arguments,
+            resolved.WorkingDirectory,
+            categoryOverride ?? "General",
+            resolved.TargetKind,
+            resolved.Description,
+            sourceId,
+            out _);
+    }
+
+    public AppEntry? FindByTargetOrOrigin(string targetPath, string? originPath = null)
+    {
+        var key = BuildDedupKey(targetPath, originPath ?? string.Empty);
+        if (string.IsNullOrWhiteSpace(key))
+        {
+            return null;
+        }
+
+        return Apps.FirstOrDefault(a =>
+            string.Equals(
+                BuildDedupKey(_storage.ResolveRuntimePath(a.TargetPath), _storage.ResolveRuntimePath(a.OriginPath)),
+                key,
+                StringComparison.OrdinalIgnoreCase));
+    }
+
+    public AppEntry? AddOrPinInstalledApp(
+        string displayName,
+        string targetPath,
+        string originPath,
+        string arguments,
+        string workingDirectory,
+        string category,
+        LaunchTargetKind targetKind,
+        string customIconPath,
+        bool pinToDock,
+        out bool wasAdded)
+    {
+        var entry = UpsertResolved(
+            displayName,
+            targetPath,
+            originPath,
+            arguments,
+            workingDirectory,
+            string.IsNullOrWhiteSpace(category) ? "Windows" : category.Trim(),
+            targetKind,
+            string.Empty,
+            sourceId: null,
+            out wasAdded);
+
+        if (entry is null)
+        {
+            return null;
+        }
+
+        if (!string.IsNullOrWhiteSpace(customIconPath) && string.IsNullOrWhiteSpace(entry.CustomIconPath))
+        {
+            entry.CustomIconPath = _storage.ToStorablePath(customIconPath, Settings.PreferRelativePaths);
+        }
+
+        if (pinToDock)
+        {
+            entry.IsPinned = true;
+        }
+
+        NormalizeSortOrders();
+        SaveAll();
+        return entry;
+    }
+
+    public SourceScanSummary ApplyCandidates(ScanSource source, IEnumerable<ScanCandidate> selectedCandidates, bool markUnseenMissing = true)
+    {
+        var summary = new SourceScanSummary();
+        var list = selectedCandidates.Where(static c => c.IsSelected).ToList();
+        summary.TotalDiscovered = list.Count;
+
+        var seenKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var cand in list)
+        {
+            var entry = UpsertResolved(
+                cand.DisplayName,
+                cand.TargetPath,
+                cand.FullPath,
+                cand.Arguments,
+                cand.WorkingDirectory,
+                cand.SuggestedCategory,
+                cand.TargetKind,
+                string.Empty,
+                source.Id,
+                out var wasAdded);
+
+            if (entry is not null)
+            {
+                seenKeys.Add(BuildDedupKey(entry.TargetPath, entry.OriginPath));
+                if (wasAdded) summary.Added++;
+                else summary.Updated++;
+            }
+            else
+            {
+                summary.Skipped++;
+            }
+        }
+
+        if (markUnseenMissing)
+        {
+            foreach (var existing in Apps.Where(a => string.Equals(a.SourceId, source.Id, StringComparison.OrdinalIgnoreCase)))
+            {
+                var key = BuildDedupKey(existing.TargetPath, existing.OriginPath);
+                if (!seenKeys.Contains(key))
+                {
+                    var resolvedPath = _storage.ResolveRuntimePath(existing.TargetPath);
+                    if (!PortableStorageService.IsWebOrUri(resolvedPath) && !File.Exists(resolvedPath))
+                    {
+                        existing.IsMissing = true;
+                        summary.MissingMarked++;
+                    }
+                }
+            }
+        }
+
+        source.LastScannedUtc = DateTimeOffset.UtcNow;
+        source.DiscoveredCount = list.Count;
+        NormalizeSortOrders();
+        SaveAll();
+        return summary;
+    }
+
+    public SourceScanSummary RescanSource(ScanSource source, CancellationToken cancellationToken = default)
+    {
+        var resolvedFolder = _storage.ResolveRuntimePath(source.FolderPath);
+        if (!Directory.Exists(resolvedFolder))
+        {
+            _log.Warning("Scanner", $"Source folder not found: {resolvedFolder}");
+            return new SourceScanSummary();
+        }
+
+        var runtimeSource = new ScanSource
+        {
+            Id = source.Id,
+            Name = source.Name,
+            FolderPath = resolvedFolder,
+            Mode = source.Mode,
+            MaxDepth = source.MaxDepth,
+            IncludeExe = source.IncludeExe,
+            IncludeLnk = source.IncludeLnk,
+            IncludeBatCmd = source.IncludeBatCmd,
+            IncludePs1 = source.IncludePs1,
+            IncludeUrl = source.IncludeUrl,
+            AutoWatch = source.AutoWatch,
+            AutoCategoryFromSubfolder = source.AutoCategoryFromSubfolder,
+            DefaultCategory = source.DefaultCategory,
+            Enabled = source.Enabled
+        };
+
+        var candidates = _scanner.ScanFolder(runtimeSource, Settings.CustomIgnorePatterns, cancellationToken);
+        // Saat rescan rutin pada sumber yang sudah terdaftar, ambil semua kandidat yang valid pada Batch, atau yang sudah ada / teratas pada Single
+        if (source.Mode == ScanSourceMode.SingleFolder)
+        {
+            var existingKeys = Apps
+                .Where(a => string.Equals(a.SourceId, source.Id, StringComparison.OrdinalIgnoreCase))
+                .Select(a => BuildDedupKey(a.TargetPath, a.OriginPath))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            foreach (var c in candidates)
+            {
+                var key = BuildDedupKey(_storage.ToStorablePath(c.TargetPath, Settings.PreferRelativePaths), c.FullPath);
+                c.IsSelected = existingKeys.Count == 0
+                    ? c.IsSelected
+                    : existingKeys.Contains(key) || existingKeys.Contains(BuildDedupKey(c.TargetPath, c.FullPath));
+            }
+        }
+
+        var summary = ApplyCandidates(source, candidates, markUnseenMissing: true);
+        _log.Success("Scanner", $"Scanned '{source.Name}' ({source.Mode}): +{summary.Added} added, {summary.Updated} synced, {summary.MissingMarked} missing.");
+        return summary;
+    }
+
+    public ScanSource AddOrUpdateSource(ScanSource source)
+    {
+        source.FolderPath = _storage.ToStorablePath(source.FolderPath, Settings.PreferRelativePaths);
+        var idx = Sources.FindIndex(s => string.Equals(s.Id, source.Id, StringComparison.OrdinalIgnoreCase));
+        if (idx >= 0)
+        {
+            Sources[idx] = source;
+        }
+        else
+        {
+            Sources.Add(source);
+        }
+
+        SaveAll();
+        return source;
+    }
+
+    public void RemoveSource(string sourceId, bool alsoRemoveApps)
+    {
+        Sources.RemoveAll(s => string.Equals(s.Id, sourceId, StringComparison.OrdinalIgnoreCase));
+        if (alsoRemoveApps)
+        {
+            Apps.RemoveAll(a => string.Equals(a.SourceId, sourceId, StringComparison.OrdinalIgnoreCase));
+        }
+        else
+        {
+            foreach (var app in Apps.Where(a => string.Equals(a.SourceId, sourceId, StringComparison.OrdinalIgnoreCase)))
+            {
+                app.SourceId = null;
+            }
+        }
+
+        NormalizeSortOrders();
+        SaveAll();
+    }
+
+    public void RemoveApp(string appId)
+    {
+        Apps.RemoveAll(a => string.Equals(a.Id, appId, StringComparison.OrdinalIgnoreCase));
+        NormalizeSortOrders();
+        SaveAll();
+    }
+
+    public void UpdateApp(AppEntry updated)
+    {
+        updated.TargetPath = _storage.ToStorablePath(updated.TargetPath, Settings.PreferRelativePaths);
+        updated.WorkingDirectory = _storage.ToStorablePath(updated.WorkingDirectory, Settings.PreferRelativePaths);
+        updated.CustomIconPath = _storage.ToStorablePath(updated.CustomIconPath, Settings.PreferRelativePaths);
+        updated.UserEdited = true;
+        updated.IsMissing = CheckIsMissing(updated);
+
+        var idx = Apps.FindIndex(a => string.Equals(a.Id, updated.Id, StringComparison.OrdinalIgnoreCase));
+        if (idx >= 0)
+        {
+            Apps[idx] = updated;
+        }
+        else
+        {
+            updated.SortOrder = Apps.Count;
+            Apps.Add(updated);
+        }
+
+        SaveAll();
+    }
+
+    public bool ReorderApp(string draggedId, string targetId)
+    {
+        if (string.Equals(draggedId, targetId, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        var ordered = Apps.OrderBy(static a => a.SortOrder).ToList();
+        var fromIdx = ordered.FindIndex(a => string.Equals(a.Id, draggedId, StringComparison.OrdinalIgnoreCase));
+        var toIdx = ordered.FindIndex(a => string.Equals(a.Id, targetId, StringComparison.OrdinalIgnoreCase));
+        if (fromIdx < 0 || toIdx < 0)
+        {
+            return false;
+        }
+
+        var item = ordered[fromIdx];
+        ordered.RemoveAt(fromIdx);
+        ordered.Insert(toIdx, item);
+
+        for (var i = 0; i < ordered.Count; i++)
+        {
+            ordered[i].SortOrder = i;
+        }
+
+        Apps = ordered;
+        SaveAll();
+        return true;
+    }
+
+    public bool MoveAppByOffset(string appId, int offset)
+    {
+        var ordered = Apps.OrderBy(static a => a.SortOrder).ToList();
+        var idx = ordered.FindIndex(a => string.Equals(a.Id, appId, StringComparison.OrdinalIgnoreCase));
+        if (idx < 0)
+        {
+            return false;
+        }
+
+        var newIdx = Math.Clamp(idx + offset, 0, ordered.Count - 1);
+        if (newIdx == idx)
+        {
+            return false;
+        }
+
+        var item = ordered[idx];
+        ordered.RemoveAt(idx);
+        ordered.Insert(newIdx, item);
+        for (var i = 0; i < ordered.Count; i++)
+        {
+            ordered[i].SortOrder = i;
+        }
+
+        Apps = ordered;
+        SaveAll();
+        return true;
+    }
+
+    public void RefreshMissingFlags()
+    {
+        foreach (var app in Apps)
+        {
+            app.IsMissing = CheckIsMissing(app);
+        }
+    }
+
+    public IReadOnlyList<AppEntry> QueryApps(string? searchQuery, string? navFilter, string? categoryFilter, string? sourceIdFilter)
+    {
+        IEnumerable<AppEntry> query = Apps;
+
+        if (!string.IsNullOrWhiteSpace(sourceIdFilter))
+        {
+            query = query.Where(a => string.Equals(a.SourceId, sourceIdFilter, StringComparison.OrdinalIgnoreCase));
+        }
+        else if (!string.IsNullOrWhiteSpace(categoryFilter))
+        {
+            query = query.Where(a => string.Equals(a.Category, categoryFilter, StringComparison.OrdinalIgnoreCase));
+        }
+        else if (string.Equals(navFilter, "Pinned", StringComparison.OrdinalIgnoreCase))
+        {
+            query = query.Where(static a => a.IsPinned);
+        }
+        else if (string.Equals(navFilter, "Recent", StringComparison.OrdinalIgnoreCase))
+        {
+            query = query.Where(static a => a.LastLaunchedUtc.HasValue)
+                         .OrderByDescending(static a => a.LastLaunchedUtc);
+        }
+        else if (string.Equals(navFilter, "Missing", StringComparison.OrdinalIgnoreCase))
+        {
+            query = query.Where(static a => a.IsMissing);
+        }
+
+        if (!string.IsNullOrWhiteSpace(searchQuery))
+        {
+            var needle = searchQuery.Trim();
+            return query
+                .Select(a => (Entry: a, Score: FuzzyMatchScore(a, needle)))
+                .Where(static x => x.Score > 0)
+                .OrderByDescending(static x => x.Score)
+                .ThenByDescending(static x => x.Entry.IsPinned)
+                .ThenBy(static x => x.Entry.SortOrder)
+                .Select(static x => x.Entry)
+                .ToList();
+        }
+
+        if (string.Equals(navFilter, "Recent", StringComparison.OrdinalIgnoreCase))
+        {
+            return query.ToList();
+        }
+
+        return query
+            .OrderByDescending(static a => a.IsPinned)
+            .ThenBy(static a => a.SortOrder)
+            .ThenBy(static a => a.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
+    public static int FuzzyMatchScore(AppEntry app, string query)
+    {
+        return AppSearchMatcher.ScoreApp(
+            app.Name,
+            app.TargetPath,
+            app.Category,
+            app.Tags,
+            query,
+            includeCategory: true);
+    }
+
+    private AppEntry? UpsertResolved(
+        string displayName,
+        string targetPath,
+        string originPath,
+        string arguments,
+        string workingDir,
+        string category,
+        LaunchTargetKind kind,
+        string description,
+        string? sourceId,
+        out bool wasAdded)
+    {
+        wasAdded = false;
+        if (string.IsNullOrWhiteSpace(targetPath))
+        {
+            return null;
+        }
+
+        var storedTarget = _storage.ToStorablePath(targetPath, Settings.PreferRelativePaths);
+        var storedOrigin = _storage.ToStorablePath(originPath, Settings.PreferRelativePaths);
+        var storedWorkDir = _storage.ToStorablePath(workingDir, Settings.PreferRelativePaths);
+        var dedupKey = BuildDedupKey(targetPath, originPath);
+
+        var existing = Apps.FirstOrDefault(a =>
+            string.Equals(BuildDedupKey(_storage.ResolveRuntimePath(a.TargetPath), _storage.ResolveRuntimePath(a.OriginPath)),
+                          dedupKey,
+                          StringComparison.OrdinalIgnoreCase));
+
+        if (existing is not null)
+        {
+            existing.IsMissing = false;
+            if (!existing.UserEdited)
+            {
+                existing.Name = displayName;
+                existing.Category = string.IsNullOrWhiteSpace(category) ? existing.Category : category;
+                existing.Arguments = arguments;
+                existing.WorkingDirectory = storedWorkDir;
+            }
+
+            if (string.IsNullOrWhiteSpace(existing.SourceId) && !string.IsNullOrWhiteSpace(sourceId))
+            {
+                existing.SourceId = sourceId;
+            }
+
+            return existing;
+        }
+
+        var entry = new AppEntry
+        {
+            Name = displayName,
+            TargetPath = storedTarget,
+            OriginPath = storedOrigin,
+            Arguments = arguments,
+            WorkingDirectory = storedWorkDir,
+            Category = string.IsNullOrWhiteSpace(category) ? "General" : category.Trim(),
+            TargetKind = kind,
+            Description = description,
+            SourceId = sourceId,
+            SortOrder = Apps.Count,
+            IsMissing = false
+        };
+
+        Apps.Add(entry);
+        wasAdded = true;
+        return entry;
+    }
+
+    private bool CheckIsMissing(AppEntry entry)
+    {
+        var resolved = _storage.ResolveRuntimePath(entry.TargetPath);
+        if (string.IsNullOrWhiteSpace(resolved))
+        {
+            return true;
+        }
+
+        if (PortableStorageService.IsWebOrUri(resolved))
+        {
+            return false;
+        }
+
+        return !File.Exists(resolved) && !Directory.Exists(resolved);
+    }
+
+    private string BuildDedupKey(string targetPath, string originPath)
+    {
+        var resolvedTarget = _storage.ResolveRuntimePath(targetPath);
+        if (!string.IsNullOrWhiteSpace(resolvedTarget))
+        {
+            return resolvedTarget.Trim().ToLowerInvariant();
+        }
+        return _storage.ResolveRuntimePath(originPath).Trim().ToLowerInvariant();
+    }
+
+    private void NormalizeSortOrders()
+    {
+        var ordered = Apps.OrderBy(static a => a.SortOrder).ToList();
+        for (var i = 0; i < ordered.Count; i++)
+        {
+            ordered[i].SortOrder = i;
+        }
+        Apps = ordered;
+    }
+}

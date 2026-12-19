@@ -1,0 +1,118 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctrl="using:AppDock.App.Controls"
+             x:Class="AppDock.App.Views.Modals.EditAppModal">
+  <Border Background="{StaticResource ModalBackdropBrush}">
+    <Border Width="600"
+            MaxHeight="640"
+            VerticalAlignment="Center"
+            HorizontalAlignment="Center"
+            Background="{StaticResource BgPanelBrush}"
+            BorderBrush="{StaticResource BorderMainBrush}"
+            BorderThickness="1"
+            CornerRadius="8"
+            Padding="20">
+      <Grid RowDefinitions="Auto,*,Auto" RowSpacing="12">
+
+        <!-- Header -->
+        <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto">
+          <ctrl:SvgIcon IconName="edit" Width="17" Height="17" Margin="0,0,10,0" Foreground="{StaticResource AccentBlueBrush}" />
+          <TextBlock Grid.Column="1"
+                     Text="{Binding EditModalTitle}"
+                     FontSize="15"
+                     FontWeight="Bold"
+                     Foreground="{StaticResource TextPrimaryBrush}"
+                     VerticalAlignment="Center" />
+          <Button Grid.Column="2" Classes="btn-icon" ToolTip.Tip="Close" Command="{Binding CloseEditAppModalCommand}">
+            <ctrl:SvgIcon IconName="x" Width="14" Height="14" Foreground="{StaticResource TextSecondaryBrush}" />
+          </Button>
+        </Grid>
+
+        <!-- Form -->
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+          <StackPanel Spacing="10" Margin="0,0,4,0">
+
+            <StackPanel Spacing="4">
+              <TextBlock Text="Display Name" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+              <TextBox Text="{Binding EditAppName, Mode=TwoWay}" PlaceholderText="e.g. WinFTP Portable" />
+            </StackPanel>
+
+            <StackPanel Spacing="4">
+              <TextBlock Text="Target Path or URL (.exe, .lnk, .bat, .cmd, .ps1, .url, https://...)" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                <TextBox Text="{Binding EditAppTargetPath, Mode=TwoWay}" PlaceholderText="Path to executable, script, shortcut, or URL" />
+                <Button Grid.Column="1" Classes="btn" Content="Browse..." Click="OnBrowseTargetClick" />
+              </Grid>
+            </StackPanel>
+
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+              <StackPanel Grid.Column="0" Spacing="4">
+                <TextBlock Text="Category / Group" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                <TextBox Text="{Binding EditAppCategory, Mode=TwoWay}" PlaceholderText="General, DevTools, Network..." />
+              </StackPanel>
+              <StackPanel Grid.Column="1" Spacing="4">
+                <TextBlock Text="Tags (comma-separated)" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                <TextBox Text="{Binding EditAppTags, Mode=TwoWay}" PlaceholderText="ftp, ssh, portable" />
+              </StackPanel>
+            </Grid>
+
+            <StackPanel Spacing="4">
+              <TextBlock Text="Arguments (optional)" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+              <TextBox Text="{Binding EditAppArguments, Mode=TwoWay}" PlaceholderText="--portable --profile work" />
+            </StackPanel>
+
+            <StackPanel Spacing="4">
+              <TextBlock Text="Working Directory (optional)" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                <TextBox Text="{Binding EditAppWorkingDir, Mode=TwoWay}" PlaceholderText="Defaults to target folder" />
+                <Button Grid.Column="1" Classes="btn" Content="Folder..." Click="OnBrowseWorkDirClick" />
+              </Grid>
+            </StackPanel>
+
+            <StackPanel Spacing="4">
+              <TextBlock Text="Custom Icon Path (optional .ico / .png / .exe)" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                <TextBox Text="{Binding EditAppCustomIconPath, Mode=TwoWay}" PlaceholderText="Leave empty to extract icon automatically" />
+                <Button Grid.Column="1" Classes="btn" Content="Icon..." Click="OnBrowseIconClick" />
+              </Grid>
+            </StackPanel>
+
+            <StackPanel Spacing="4">
+              <TextBlock Text="Description / Notes (optional)" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+              <TextBox Text="{Binding EditAppDescription, Mode=TwoWay}" PlaceholderText="Short note for fuzzy search" />
+            </StackPanel>
+
+            <Border Classes="gh-subcard" Padding="10">
+              <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" RowSpacing="8" ColumnSpacing="12">
+                <CheckBox Grid.Row="0" Grid.Column="0"
+                          IsChecked="{Binding EditAppRunAsAdmin, Mode=TwoWay}"
+                          Content="Run as Administrator (UAC)" />
+                <CheckBox Grid.Row="0" Grid.Column="1"
+                          IsChecked="{Binding EditAppPinned, Mode=TwoWay}"
+                          Content="Pin to Top &amp; Tray Menu" />
+
+                <TextBlock Grid.Row="1" Grid.Column="0"
+                           Text="Launch Window Mode"
+                           VerticalAlignment="Center"
+                           FontSize="11.5"
+                           Foreground="{StaticResource TextSecondaryBrush}" />
+                <ComboBox Grid.Row="1" Grid.Column="1"
+                          HorizontalAlignment="Stretch"
+                          ItemsSource="{Binding WindowModes}"
+                          SelectedItem="{Binding EditAppWindowMode, Mode=TwoWay}" />
+              </Grid>
+            </Border>
+
+          </StackPanel>
+        </ScrollViewer>
+
+        <!-- Footer -->
+        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+          <Button Classes="btn" Content="Cancel" MinWidth="84" Command="{Binding CloseEditAppModalCommand}" />
+          <Button Classes="btn btn-primary" Content="Save Application" MinWidth="130" Command="{Binding SaveEditAppModalCommand}" />
+        </StackPanel>
+
+      </Grid>
+    </Border>
+  </Border>
+</UserControl>

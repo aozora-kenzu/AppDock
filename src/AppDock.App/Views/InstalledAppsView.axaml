@@ -1,0 +1,294 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctrl="using:AppDock.App.Controls"
+             xmlns:conv="using:AppDock.App.Converters"
+             x:Class="AppDock.App.Views.InstalledAppsView">
+  <Grid RowDefinitions="Auto,Auto,*">
+
+    <!-- ==================== HEADER HALAMAN INSTALLED APPS ==================== -->
+    <Border Grid.Row="0"
+            Background="{StaticResource BgPanelBrush}"
+            BorderBrush="{StaticResource BorderSubtleBrush}"
+            BorderThickness="0,0,0,1"
+            Padding="16,12">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+        <StackPanel Spacing="3">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <ctrl:SvgIcon IconName="windows" Width="17" Height="17" Foreground="{StaticResource AccentBlueBrush}" VerticalAlignment="Center" />
+            <TextBlock Text="Windows Installed Apps"
+                       FontSize="15.5"
+                       FontWeight="Bold"
+                       Foreground="{StaticResource TextPrimaryBrush}"
+                       VerticalAlignment="Center" />
+            <Border Classes="spin-ring" IsVisible="{Binding IsScanning}" VerticalAlignment="Center" />
+          </StackPanel>
+          <TextBlock Text="Read-only scan of Windows Start Menu &amp; Store apps (Zero Registry). Add or pin any installed app directly to AppDock &amp; Desktop Dock."
+                     FontSize="11"
+                     Foreground="{StaticResource TextSecondaryBrush}"
+                     TextWrapping="Wrap" />
+        </StackPanel>
+
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <Button Classes="btn"
+                  ToolTip.Tip="Open Desktop Dock Settings"
+                  Command="{Binding OpenDockSettingsCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <ctrl:SvgIcon IconName="dock" Width="13" Height="13" Foreground="{StaticResource AccentBlueBrush}" />
+              <TextBlock Text="Dock Settings" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Classes="btn btn-primary"
+                  IsEnabled="{Binding !IsScanning}"
+                  Command="{Binding ScanInstalledAppsCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <ctrl:SvgIcon IconName="refresh" Width="13" Height="13" Foreground="{StaticResource TextPrimaryBrush}" />
+              <TextBlock Text="Rescan Apps" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <!-- ==================== SEARCH BAR & FILTER TABS ==================== -->
+    <Border Grid.Row="1"
+            Background="{StaticResource BgBaseBrush}"
+            BorderBrush="{StaticResource BorderSubtleBrush}"
+            BorderThickness="0,0,0,1"
+            Padding="16,10">
+      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+
+        <!-- Search Box terpadu -->
+        <Border Grid.Column="0" Classes="search-box-shell">
+          <Grid ColumnDefinitions="Auto,*,Auto">
+            <ctrl:SvgIcon Grid.Column="0" IconName="search" Width="14" Height="14" Margin="12,0,4,0"
+                          Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" />
+            <TextBox Grid.Column="1"
+                     Classes="search-input"
+                     Padding="8,5,6,5"
+                     Text="{Binding SearchQuery, Mode=TwoWay}"
+                     PlaceholderText="Search installed Windows apps by name or executable..." />
+            <Button Grid.Column="2"
+                    Classes="btn-icon"
+                    Margin="0,0,4,0"
+                    IsVisible="{Binding SearchQuery, Converter={x:Static conv:UiConverters.StringNotEmpty}}"
+                    ToolTip.Tip="Clear Search"
+                    Command="{Binding ClearSearchCommand}">
+              <ctrl:SvgIcon IconName="x" Width="12" Height="12" Foreground="{StaticResource TextSecondaryBrush}" />
+            </Button>
+          </Grid>
+        </Border>
+
+        <!-- Filter Pills -->
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+          <Button Classes="btn" Classes.btn-primary="{Binding IsFilterAll}" Height="28" Padding="10,0"
+                  Content="All" Command="{Binding SetFilterCommand}" CommandParameter="All" />
+          <Button Classes="btn" Classes.btn-primary="{Binding IsFilterDesktop}" Height="28" Padding="10,0"
+                  Content="Desktop" Command="{Binding SetFilterCommand}" CommandParameter="Desktop" />
+          <Button Classes="btn" Classes.btn-primary="{Binding IsFilterStore}" Height="28" Padding="10,0"
+                  Content="Store / UWP" Command="{Binding SetFilterCommand}" CommandParameter="Store" />
+          <Button Classes="btn" Classes.btn-primary="{Binding IsFilterNotAdded}" Height="28" Padding="10,0"
+                  Content="Not Added" Command="{Binding SetFilterCommand}" CommandParameter="NotAdded" />
+        </StackPanel>
+
+        <TextBlock Grid.Column="2"
+                   Text="{Binding SummaryText}"
+                   FontSize="11"
+                   Foreground="{StaticResource TextMutedBrush}"
+                   VerticalAlignment="Center" />
+      </Grid>
+    </Border>
+
+    <!-- ==================== DAFTAR APLIKASI TERINSTALL ==================== -->
+    <Grid Grid.Row="2">
+
+      <!-- Loading State -->
+      <StackPanel IsVisible="{Binding IsScanning}"
+                  HorizontalAlignment="Center"
+                  VerticalAlignment="Center"
+                  Spacing="10">
+        <Border Classes="spin-ring" Width="22" Height="22" CornerRadius="11" HorizontalAlignment="Center" />
+        <TextBlock Text="Scanning installed Windows applications..."
+                   FontSize="12.5"
+                   Foreground="{StaticResource TextSecondaryBrush}"
+                   HorizontalAlignment="Center" />
+      </StackPanel>
+
+      <!-- Empty State -->
+      <StackPanel IsVisible="{Binding ShowEmptyState}"
+                  HorizontalAlignment="Center"
+                  VerticalAlignment="Center"
+                  Spacing="8">
+        <ctrl:SvgIcon IconName="windows" Width="32" Height="32" HorizontalAlignment="Center" Foreground="{StaticResource TextMutedBrush}" />
+        <TextBlock Text="No installed applications match your filter"
+                   FontSize="13"
+                   FontWeight="SemiBold"
+                   Foreground="{StaticResource TextPrimaryBrush}"
+                   HorizontalAlignment="Center" />
+        <TextBlock Text="Try clearing the search query or clicking Rescan Apps."
+                   FontSize="11"
+                   Foreground="{StaticResource TextSecondaryBrush}"
+                   HorizontalAlignment="Center" />
+      </StackPanel>
+
+      <!-- Scrollable List -->
+      <ScrollViewer IsVisible="{Binding HasFilteredApps}"
+                    VerticalScrollBarVisibility="Auto"
+                    Padding="16,12">
+        <ItemsControl ItemsSource="{Binding FilteredApps}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Border Classes="app-tile" Padding="10,8" Margin="0,0,0,7">
+                <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12">
+
+                  <!-- Ikon Aplikasi -->
+                  <Border Grid.Column="0"
+                          Width="36"
+                          Height="36"
+                          CornerRadius="6"
+                          Background="{StaticResource BgDarkerBrush}"
+                          BorderBrush="{StaticResource BorderSubtleBrush}"
+                          BorderThickness="1">
+                    <Grid>
+                      <Image Source="{Binding IconBitmap}"
+                             Width="26"
+                             Height="26"
+                             Stretch="Uniform"
+                             IsVisible="{Binding HasIcon}" />
+                      <ctrl:SvgIcon IconName="{Binding FallbackIconName}"
+                                    Width="18"
+                                    Height="18"
+                                    IsVisible="{Binding ShowFallbackIcon}"
+                                    Foreground="{Binding SourceBadgeBrush}" />
+                    </Grid>
+                  </Border>
+
+                  <!-- Nama, Kategori & Target -->
+                  <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <TextBlock Text="{Binding Name}"
+                                 FontSize="12.5"
+                                 FontWeight="SemiBold"
+                                 Foreground="{StaticResource TextPrimaryBrush}"
+                                 TextTrimming="CharacterEllipsis"
+                                 VerticalAlignment="Center" />
+                      <Border Background="{StaticResource BgDarkerBrush}"
+                              BorderBrush="{StaticResource BorderSubtleBrush}"
+                              BorderThickness="1"
+                              CornerRadius="3"
+                              Padding="5,1"
+                              VerticalAlignment="Center">
+                        <TextBlock Text="{Binding SourceBadge}"
+                                   FontSize="9"
+                                   FontWeight="Bold"
+                                   Foreground="{Binding SourceBadgeBrush}" />
+                      </Border>
+                      <Border Background="{StaticResource AccentGreenSoftBrush}"
+                              BorderBrush="{StaticResource AccentGreenBrush}"
+                              BorderThickness="1"
+                              CornerRadius="3"
+                              Padding="5,1"
+                              IsVisible="{Binding IsAdded}"
+                              VerticalAlignment="Center">
+                        <TextBlock Text="ADDED"
+                                   FontSize="9"
+                                   FontWeight="Bold"
+                                   Foreground="{StaticResource AccentGreenBrush}" />
+                      </Border>
+                      <Border Background="{StaticResource AccentOrangeSoftBrush}"
+                              BorderBrush="{StaticResource AccentYellowBrush}"
+                              BorderThickness="1"
+                              CornerRadius="3"
+                              Padding="5,1"
+                              IsVisible="{Binding IsPinned}"
+                              VerticalAlignment="Center">
+                        <TextBlock Text="PINNED"
+                                   FontSize="9"
+                                   FontWeight="Bold"
+                                   Foreground="{StaticResource AccentYellowBrush}" />
+                      </Border>
+                    </StackPanel>
+
+                    <TextBlock Text="{Binding TargetDisplay}"
+                               FontSize="10.5"
+                               Foreground="{StaticResource TextMutedBrush}"
+                               TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+
+                  <!-- Kategori -->
+                  <TextBlock Grid.Column="2"
+                             Text="{Binding Category}"
+                             FontSize="11"
+                             Foreground="{StaticResource TextSecondaryBrush}"
+                             VerticalAlignment="Center"
+                             Margin="4,0" />
+
+                  <!-- Tombol Aksi (Add / Pin to Dock / Unpin / Remove) -->
+                  <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+
+                    <Button Classes="btn"
+                            Height="28"
+                            IsVisible="{Binding CanAdd}"
+                            ToolTip.Tip="Add to AppDock catalog"
+                            Command="{Binding $parent[UserControl].DataContext.AddToAppDockCommand}"
+                            CommandParameter="{Binding}">
+                      <StackPanel Orientation="Horizontal" Spacing="5">
+                        <ctrl:SvgIcon IconName="plus" Width="12" Height="12" Foreground="{StaticResource AccentGreenBrush}" />
+                        <TextBlock Text="Add" VerticalAlignment="Center" />
+                      </StackPanel>
+                    </Button>
+
+                    <Button Classes="btn btn-primary"
+                            Height="28"
+                            IsVisible="{Binding CanAdd}"
+                            ToolTip.Tip="Add to AppDock and pin directly to Desktop Dock"
+                            Command="{Binding $parent[UserControl].DataContext.AddAndPinToDockCommand}"
+                            CommandParameter="{Binding}">
+                      <StackPanel Orientation="Horizontal" Spacing="5">
+                        <ctrl:SvgIcon IconName="pin" Width="12" Height="12" Foreground="{StaticResource TextPrimaryBrush}" />
+                        <TextBlock Text="Pin to Dock" VerticalAlignment="Center" />
+                      </StackPanel>
+                    </Button>
+
+                    <Button Classes="btn btn-warning"
+                            Height="28"
+                            IsVisible="{Binding CanPinOnly}"
+                            ToolTip.Tip="Pin this app to Desktop Dock"
+                            Command="{Binding $parent[UserControl].DataContext.TogglePinForAddedAppCommand}"
+                            CommandParameter="{Binding}">
+                      <StackPanel Orientation="Horizontal" Spacing="5">
+                        <ctrl:SvgIcon IconName="pin" Width="12" Height="12" Foreground="{StaticResource AccentYellowBrush}" />
+                        <TextBlock Text="Pin to Dock" VerticalAlignment="Center" />
+                      </StackPanel>
+                    </Button>
+
+                    <Button Classes="btn"
+                            Height="28"
+                            IsVisible="{Binding CanUnpin}"
+                            ToolTip.Tip="Unpin from Dock"
+                            Command="{Binding $parent[UserControl].DataContext.TogglePinForAddedAppCommand}"
+                            CommandParameter="{Binding}">
+                      <StackPanel Orientation="Horizontal" Spacing="5">
+                        <ctrl:SvgIcon IconName="pin-off" Width="12" Height="12" Foreground="{StaticResource TextSecondaryBrush}" />
+                        <TextBlock Text="Unpin" VerticalAlignment="Center" />
+                      </StackPanel>
+                    </Button>
+
+                    <Button Classes="btn-icon"
+                            IsVisible="{Binding IsAdded}"
+                            ToolTip.Tip="Remove from AppDock"
+                            Command="{Binding $parent[UserControl].DataContext.RemoveFromAppDockCommand}"
+                            CommandParameter="{Binding}">
+                      <ctrl:SvgIcon IconName="trash" Width="13" Height="13" Foreground="{StaticResource AccentRedBrush}" />
+                    </Button>
+
+                  </StackPanel>
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+
+    </Grid>
+  </Grid>
+</UserControl>

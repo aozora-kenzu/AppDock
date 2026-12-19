@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/AppDock.App/AppDock.App.csproj" />
+    <Project Path="src/AppDock.Core/AppDock.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/AppDock.Core.Tests/AppDock.Core.Tests.csproj" />
+  </Folder>
+</Solution>

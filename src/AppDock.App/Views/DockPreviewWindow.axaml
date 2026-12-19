@@ -1,0 +1,121 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ctrl="using:AppDock.App.Controls"
+        x:Class="AppDock.App.Views.DockPreviewWindow"
+        Title="AppDock Preview"
+        Icon="avares://AppDock/Assets/icon.ico"
+        SizeToContent="WidthAndHeight"
+        CanResize="False"
+        Topmost="True"
+        ShowInTaskbar="False"
+        WindowDecorations="None"
+        TransparencyLevelHint="Transparent"
+        Background="Transparent">
+
+  <!-- Container Popup Live Highlight Preview di atas ikon Dock (mendukung 1 maupun banyak jendela sekaligus) -->
+  <Border x:Name="PreviewShellBorder"
+          Background="#F0161b22"
+          BorderBrush="{StaticResource BorderMainBrush}"
+          BorderThickness="1"
+          CornerRadius="12"
+          Padding="9"
+          ClipToBounds="True">
+
+    <ScrollViewer x:Name="PreviewScroller"
+                  HorizontalScrollBarVisibility="Auto"
+                  VerticalScrollBarVisibility="Disabled"
+                  PointerWheelChanged="OnPreviewPointerWheelChanged">
+      <ItemsControl x:Name="PreviewItemsControl">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <StackPanel Orientation="Horizontal" Spacing="9" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate>
+            <Border Classes="dock-preview-card"
+                    Width="{Binding CardWidth}"
+                    PointerPressed="OnPreviewCardPointerPressed">
+              <Grid RowDefinitions="Auto,Auto" RowSpacing="7">
+
+                <!-- Header Kartu: Ikon Aplikasi + Judul Jendela + Tombol Close -->
+                <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="7">
+                  <Grid Grid.Column="0" Width="16" Height="16" VerticalAlignment="Center">
+                    <Image Source="{Binding AppIcon}"
+                           Width="16"
+                           Height="16"
+                           Stretch="Uniform"
+                           IsVisible="{Binding HasAppIcon}" />
+                    <ctrl:SvgIcon IconName="{Binding FallbackIconName}"
+                                  Width="13"
+                                  Height="13"
+                                  IsVisible="{Binding ShowFallbackIcon}"
+                                  Foreground="{StaticResource AccentBlueBrush}" />
+                  </Grid>
+
+                  <TextBlock Grid.Column="1"
+                             Text="{Binding Title}"
+                             FontSize="11.5"
+                             FontWeight="Medium"
+                             Foreground="{StaticResource TextPrimaryBrush}"
+                             TextTrimming="CharacterEllipsis"
+                             VerticalAlignment="Center" />
+
+                  <Button Grid.Column="2"
+                          Classes="preview-close-btn"
+                          ToolTip.Tip="Close Window"
+                          Click="OnCloseWindowButtonClick">
+                    <ctrl:SvgIcon IconName="x" Width="10" Height="10" Foreground="{StaticResource TextSecondaryBrush}" />
+                  </Button>
+                </Grid>
+
+                <!-- Area Live Thumbnail Jendela -->
+                <Border Grid.Row="1"
+                        Height="{Binding ThumbnailHeight}"
+                        Background="#0d1117"
+                        BorderBrush="#21262d"
+                        BorderThickness="1"
+                        CornerRadius="6"
+                        ClipToBounds="True">
+                  <Grid>
+                    <!-- Live Thumbnail Bitmap -->
+                    <Image Source="{Binding Thumbnail}"
+                           Stretch="Uniform"
+                           RenderOptions.BitmapInterpolationMode="HighQuality"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center"
+                           IsVisible="{Binding HasThumbnail}" />
+
+                    <!-- Fallback bila jendela sedang Minimized / belum ter-capture -->
+                    <StackPanel IsVisible="{Binding ShowThumbnailFallback}"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                Spacing="6">
+                      <Grid Width="34" Height="34" HorizontalAlignment="Center">
+                        <Image Source="{Binding AppIcon}"
+                               Width="32"
+                               Height="32"
+                               Stretch="Uniform"
+                               IsVisible="{Binding HasAppIcon}" />
+                        <ctrl:SvgIcon IconName="{Binding FallbackIconName}"
+                                      Width="24"
+                                      Height="24"
+                                      IsVisible="{Binding ShowFallbackIcon}"
+                                      Foreground="{StaticResource AccentBlueBrush}" />
+                      </Grid>
+                      <TextBlock Text="{Binding FallbackStatusText}"
+                                 FontSize="10.5"
+                                 Foreground="{StaticResource TextSecondaryBrush}"
+                                 HorizontalAlignment="Center" />
+                    </StackPanel>
+                  </Grid>
+                </Border>
+
+              </Grid>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+  </Border>
+</Window>
