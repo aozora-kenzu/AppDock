@@ -5,17 +5,22 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using AppDock.App.ViewModels;
 
 namespace AppDock.App.Views;
 
 // Jendela macOS-style Dock dengan Thin Status Bar opsional, animasi reveal/hide halus (60fps Cubic Ease),
-// Auto-Hide reveal delay (Instant 0 ms - 1000 ms), dan Live Window Hover Highlight Preview (single & multi-window)
+// Auto-Hide reveal delay (Instant 0 ms - 1000 ms), Live Window Hover Highlight Preview (single & multi-window),
+// Context Menu (klik kanan), Drag & Drop Reorder ikon, serta Drag & Drop shortcut/aplikasi langsung ke Dock
 public partial class DockWindow : Window
 {
     private const int GwlExStyle = -20;
     private const int WsExToolWindow = 0x00000080;
+    private const int VkLButton = 0x01;
+    private const double DragThresholdDip = 7.0;
+    private const string DockTileDragFormat = "AppDock.DockTile";
 
     private readonly DockViewModel _vm;
     private readonly DockPreviewWindow _previewWindow;
@@ -31,6 +36,14 @@ public partial class DockWindow : Window
     private int _openFlyoutCount;
     private long _lastPointerInsideTick;
     private long _edgeHoverStartTick;
+
+    // State drag-and-drop reorder ikon di dalam Dock
+    private AppCardViewModel? _dragPressCard;
+    private PointerPressedEventArgs? _dragPressEventArgs;
+    private Point _dragPressStartPoint;
+    private bool _isPointerPressedForDrag;
+    private string? _draggingDockCardId;
+    private long _suppressTileClickUntilTick;
 
     // State animasi slide + fade 60fps untuk muncul/sembunyi Dock
     private bool _dockAnimShowing;
@@ -84,6 +97,13 @@ public partial class DockWindow : Window
 
         _vm.DockVisibilityOrLayoutChanged += OnDockLayoutChanged;
 
+        AddHandler(DragDrop.DragOverEvent, OnDockDragOver);
+        AddHandler(DragDrop.DragLeaveEvent, OnDockDragLeave);
+        AddHandler(DragDrop.DropEvent, OnDockDrop);
+        AddHandler(PointerPressedEvent, OnDockTunnelPointerPressed, RoutingStrategies.Tunnel);
+        AddHandler(PointerMovedEvent, OnDockTunnelPointerMoved, RoutingStrategies.Tunnel);
+        AddHandler(PointerReleasedEvent, OnDockTunnelPointerReleased, RoutingStrategies.Tunnel);
+
         Opened += (_, _) =>
         {
             ApplyToolWindowStyle();
@@ -116,7 +136,7 @@ public partial class DockWindow : Window
 
     public void ApplyDockState()
     {
-        if (!_vm.Enabled)
+        if (!_vm.ShowDockWindow)
         {
             _autoHidePollTimer.Stop();
             _autoHideRevealed = false;
@@ -360,7 +380,7 @@ public partial class DockWindow : Window
 
     private void OnAutoHidePollTick(object? sender, EventArgs e)
     {
-        if (!_vm.Enabled || !_vm.AutoHide)
+        if (!_vm.ShowDockWindow || !_vm.AutoHide)
         {
             _autoHidePollTimer.Stop();
             _edgeHoverStartTick = 0;
@@ -385,8 +405,12 @@ public partial class DockWindow : Window
                     _edgeHoverStartTick = now;
                 }
 
+                // Saat menyeret file dengan tombol kiri ditahan ke tepi bawah, munculkan Dock instan agar mudah di-drop
+                var isDraggingMouse = (GetAsyncKeyState(VkLButton) & 0x8000) != 0;
+                var effectiveDelay = isDraggingMouse ? 0 : _vm.AutoHideRevealDelayMs;
+
                 // Cek Auto-Hide Reveal Delay (0 ms = Instant, atau kustom ms dari pengaturan)
-                if (now - _edgeHoverStartTick >= _vm.AutoHideRevealDelayMs)
+                if (now - _edgeHoverStartTick >= effectiveDelay)
                 {
                     _autoHideRevealed = true;
                     _edgeHoverStartTick = 0;
@@ -414,7 +438,8 @@ public partial class DockWindow : Window
         var insidePreview = _previewWindow.IsPointerInsidePreview ||
                             _previewWindow.ContainsScreenPoint(pt.X, pt.Y, padPx: 18);
 
-        if (insideDock || nearBottomEdge || _openFlyoutCount > 0 || insidePreview)
+        if (insideDock || nearBottomEdge || _openFlyoutCount > 0 || insidePreview ||
+            _draggingDockCardId is not null || _vm.IsExternalFileDragOver)
         {
             _lastPointerInsideTick = now;
             return;
@@ -434,6 +459,7 @@ public partial class DockWindow : Window
     private void OnDockAppTilePointerEntered(object? sender, PointerEventArgs e)
     {
         if (!_vm.ShowWindowHoverPreview || !IsVisible) return;
+        if (_draggingDockCardId is not null || _vm.IsExternalFileDragOver || _openFlyoutCount > 0) return;
         if (sender is not Button tile || tile.DataContext is not AppCardViewModel card) return;
 
         _previewHideTimer.Stop();
@@ -459,9 +485,316 @@ public partial class DockWindow : Window
         SchedulePreviewHide(240);
     }
 
+    private void OnDockTunnelPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        var props = e.GetCurrentPoint(this).Properties;
+        if (props.IsRightButtonPressed)
+        {
+            CancelPendingPreview(immediateHide: true);
+            _isPointerPressedForDrag = false;
+            _dragPressCard = null;
+            _dragPressEventArgs = null;
+            return;
+        }
+
+        if (!props.IsLeftButtonPressed) return;
+        var (_, card) = FindDropTargetTile(e.Source as Control);
+        if (card is null) return;
+
+        _dragPressCard = card;
+        _dragPressEventArgs = e;
+        _dragPressStartPoint = e.GetPosition(this);
+        _isPointerPressedForDrag = true;
+    }
+
+    private async void OnDockTunnelPointerMoved(object? sender, PointerEventArgs e)
+    {
+        if (!_isPointerPressedForDrag || _dragPressCard is null || _dragPressEventArgs is null || _draggingDockCardId is not null)
+        {
+            return;
+        }
+
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        {
+            _isPointerPressedForDrag = false;
+            _dragPressCard = null;
+            _dragPressEventArgs = null;
+            return;
+        }
+
+        var pos = e.GetPosition(this);
+        var dx = pos.X - _dragPressStartPoint.X;
+        var dy = pos.Y - _dragPressStartPoint.Y;
+        if ((dx * dx + dy * dy) < (DragThresholdDip * DragThresholdDip))
+        {
+            return;
+        }
+
+        var card = _dragPressCard;
+        var pressArgs = _dragPressEventArgs;
+        _isPointerPressedForDrag = false;
+        _dragPressCard = null;
+        _dragPressEventArgs = null;
+        _draggingDockCardId = card.Id;
+        _suppressTileClickUntilTick = Environment.TickCount64 + 600;
+
+        CancelPendingPreview(immediateHide: true);
+        card.IsDraggingInDock = true;
+
+        try
+        {
+            // Lepas capture tombol agar Button tidak memicu Click dan OLE DragDrop berjalan mulus
+            e.Pointer.Capture(null);
+            var data = new DataTransfer();
+            data.Add(DataTransferItem.Create(DataFormat.Text, $"{DockTileDragFormat}:{card.Id}"));
+            await DragDrop.DoDragDropAsync(pressArgs, data, DragDropEffects.Move);
+        }
+        catch { }
+        finally
+        {
+            _draggingDockCardId = null;
+            _suppressTileClickUntilTick = Environment.TickCount64 + 260;
+            _vm.ClearAllDropIndicators();
+            _lastPointerInsideTick = Environment.TickCount64;
+        }
+    }
+
+    private void OnDockTunnelPointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        _isPointerPressedForDrag = false;
+        _dragPressCard = null;
+        _dragPressEventArgs = null;
+    }
+
     private void OnDockAppTileClicked(object? sender, RoutedEventArgs e)
     {
         CancelPendingPreview(immediateHide: true);
+
+        if (Environment.TickCount64 < _suppressTileClickUntilTick || _draggingDockCardId is not null)
+        {
+            e.Handled = true;
+            return;
+        }
+
+        if (sender is Button { DataContext: AppCardViewModel card })
+        {
+            _vm.LaunchDockAppCommand.Execute(card);
+        }
+    }
+
+    // ==================== DRAG & DROP: REORDER IKON + DROP FILE SHORTCUT EKSTERNAL ====================
+
+    private void OnDockDragOver(object? sender, DragEventArgs e)
+    {
+        _lastPointerInsideTick = Environment.TickCount64;
+        CancelPendingPreview(immediateHide: true);
+
+        if (_draggingDockCardId is not null)
+        {
+            e.DragEffects = DragDropEffects.Move;
+            UpdateDropInsertionIndicator(e, excludeCardId: _draggingDockCardId);
+            e.Handled = true;
+            return;
+        }
+
+        if (e.DataTransfer.Contains(DataFormat.File))
+        {
+            e.DragEffects = DragDropEffects.Copy;
+            _vm.IsExternalFileDragOver = true;
+            UpdateDropInsertionIndicator(e, excludeCardId: null);
+            e.Handled = true;
+            return;
+        }
+
+        e.DragEffects = DragDropEffects.None;
+    }
+
+    private void OnDockDragLeave(object? sender, DragEventArgs e)
+    {
+        var pos = e.GetPosition(this);
+        if (pos.X < 0 || pos.Y < 0 || pos.X > Bounds.Width || pos.Y > Bounds.Height)
+        {
+            _vm.ClearAllDropIndicators();
+            if (_draggingDockCardId is not null)
+            {
+                var draggedCard = _vm.DockApps.FirstOrDefault(c => string.Equals(c.Id, _draggingDockCardId, StringComparison.OrdinalIgnoreCase));
+                if (draggedCard is not null) draggedCard.IsDraggingInDock = true;
+            }
+        }
+    }
+
+    private void OnDockDrop(object? sender, DragEventArgs e)
+    {
+        _lastPointerInsideTick = Environment.TickCount64;
+
+        try
+        {
+            var (targetTile, targetCard) = FindDropTargetTile(e.Source as Control);
+            var insertAfter = false;
+            if (targetTile is not null && targetTile.Bounds.Width > 0)
+            {
+                var localPt = e.GetPosition(targetTile);
+                insertAfter = localPt.X >= targetTile.Bounds.Width / 2.0;
+            }
+
+            // 1. Drop internal untuk mengatur ulang urutan ikon di Dock
+            if (_draggingDockCardId is not null)
+            {
+                var draggedId = _draggingDockCardId;
+                _draggingDockCardId = null;
+                _vm.ClearAllDropIndicators();
+
+                if (targetCard is not null && !string.Equals(targetCard.Id, draggedId, StringComparison.OrdinalIgnoreCase))
+                {
+                    _vm.ReorderDockApps(draggedId, targetCard.Id, insertAfter);
+                    e.Handled = true;
+                }
+                return;
+            }
+
+            // 2. Drop file eksternal (.exe / .lnk / .bat / .cmd / .ps1 / .url) langsung ke Dock
+            var files = e.DataTransfer.TryGetFiles();
+            _vm.ClearAllDropIndicators();
+            if (files is null) return;
+
+            var localPaths = new List<string>();
+            foreach (var item in files)
+            {
+                var local = item.TryGetLocalPath();
+                if (!string.IsNullOrWhiteSpace(local))
+                {
+                    localPaths.Add(local);
+                }
+            }
+
+            if (localPaths.Count > 0)
+            {
+                _vm.HandleExternalFilesDroppedOnDock(localPaths, targetCard?.Id, insertAfter);
+                e.Handled = true;
+            }
+        }
+        finally
+        {
+            _vm.ClearAllDropIndicators();
+        }
+    }
+
+    private void UpdateDropInsertionIndicator(DragEventArgs e, string? excludeCardId)
+    {
+        var (targetTile, targetCard) = FindDropTargetTile(e.Source as Control);
+        var insertAfter = false;
+        if (targetTile is not null && targetTile.Bounds.Width > 0)
+        {
+            var localPt = e.GetPosition(targetTile);
+            insertAfter = localPt.X >= targetTile.Bounds.Width / 2.0;
+        }
+
+        foreach (var card in _vm.DockApps)
+        {
+            var isTarget = targetCard is not null &&
+                           ReferenceEquals(card, targetCard) &&
+                           !string.Equals(card.Id, excludeCardId, StringComparison.OrdinalIgnoreCase);
+
+            card.ShowDropIndicatorLeft = isTarget && !insertAfter;
+            card.ShowDropIndicatorRight = isTarget && insertAfter;
+        }
+    }
+
+    private static (Button? Tile, AppCardViewModel? Card) FindDropTargetTile(Control? ctrl)
+    {
+        while (ctrl is not null)
+        {
+            if (ctrl is Button btn && btn.Classes.Contains("dock-app-tile") && btn.DataContext is AppCardViewModel card)
+            {
+                return (btn, card);
+            }
+            if (ctrl.DataContext is AppCardViewModel fallbackCard && ctrl is Grid g)
+            {
+                var innerBtn = g.Children.OfType<Button>().FirstOrDefault(b => b.Classes.Contains("dock-app-tile"));
+                if (innerBtn is not null)
+                {
+                    return (innerBtn, fallbackCard);
+                }
+            }
+            ctrl = ctrl.Parent as Control;
+        }
+        return (null, null);
+    }
+
+    // ==================== CONTEXT MENU (KLIK KANAN) HANDLERS ====================
+
+    private void OnDockContextMenuOpened(object? sender, RoutedEventArgs e)
+    {
+        _openFlyoutCount++;
+        _lastPointerInsideTick = Environment.TickCount64;
+        CancelPendingPreview(immediateHide: true);
+    }
+
+    private void OnDockContextMenuClosed(object? sender, RoutedEventArgs e)
+    {
+        _openFlyoutCount = Math.Max(0, _openFlyoutCount - 1);
+        _lastPointerInsideTick = Environment.TickCount64;
+    }
+
+    private void OnAppMenuLaunchClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem { DataContext: AppCardViewModel card })
+        {
+            _vm.LaunchDockAppCommand.Execute(card);
+        }
+    }
+
+    private void OnAppMenuRunAsAdminClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem { DataContext: AppCardViewModel card })
+        {
+            _vm.LaunchDockAppAsAdminCommand.Execute(card);
+        }
+    }
+
+    private void OnAppMenuOpenFolderClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem { DataContext: AppCardViewModel card })
+        {
+            _vm.OpenDockAppFolderCommand.Execute(card);
+        }
+    }
+
+    private void OnAppMenuCloseWindowsClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem { DataContext: AppCardViewModel card })
+        {
+            _vm.CloseDockAppWindowsCommand.Execute(card);
+        }
+    }
+
+    private void OnAppMenuTogglePinClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem { DataContext: AppCardViewModel card })
+        {
+            _vm.TogglePinDockAppCommand.Execute(card);
+        }
+    }
+
+    private void OnAppMenuEditClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem { DataContext: AppCardViewModel card })
+        {
+            _vm.EditDockAppCommand.Execute(card);
+        }
+    }
+
+    private void OnAppMenuRemoveClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem { DataContext: AppCardViewModel card })
+        {
+            _vm.RemoveDockAppCommand.Execute(card);
+        }
+    }
+
+    private void OnAppMenuDockSettingsClick(object? sender, RoutedEventArgs e)
+    {
+        _vm.OpenDockSettingsPageCommand.Execute(null);
     }
 
     private void OnPreviewShowTimerTick(object? sender, EventArgs e)
@@ -620,6 +953,9 @@ public partial class DockWindow : Window
     [DllImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool GetCursorPos(out POINT lpPoint);
+
+    [DllImport("user32.dll")]
+    private static extern short GetAsyncKeyState(int vKey);
 
     [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW", SetLastError = true)]
     private static extern IntPtr GetWindowLongPtr(IntPtr hWnd, int nIndex);

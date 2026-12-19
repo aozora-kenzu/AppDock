@@ -308,13 +308,22 @@ public sealed class AppCatalogService
     }
 
     public bool ReorderApp(string draggedId, string targetId)
+        => ReorderApp(draggedId, targetId, insertAfter: false, syncPinnedWithTarget: false);
+
+    public bool ReorderApp(string draggedId, string targetId, bool insertAfter, bool syncPinnedWithTarget = false)
     {
         if (string.Equals(draggedId, targetId, StringComparison.OrdinalIgnoreCase))
         {
             return false;
         }
 
-        var ordered = Apps.OrderBy(static a => a.SortOrder).ToList();
+        // Urutkan sesuai urutan tampilan (Pinned dulu, lalu SortOrder) agar posisi drop selalu presisi
+        var ordered = Apps
+            .OrderByDescending(static a => a.IsPinned)
+            .ThenBy(static a => a.SortOrder)
+            .ThenBy(static a => a.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
         var fromIdx = ordered.FindIndex(a => string.Equals(a.Id, draggedId, StringComparison.OrdinalIgnoreCase));
         var toIdx = ordered.FindIndex(a => string.Equals(a.Id, targetId, StringComparison.OrdinalIgnoreCase));
         if (fromIdx < 0 || toIdx < 0)
@@ -323,8 +332,25 @@ public sealed class AppCatalogService
         }
 
         var item = ordered[fromIdx];
+        var target = ordered[toIdx];
+
+        if (syncPinnedWithTarget)
+        {
+            item.IsPinned = target.IsPinned;
+        }
+
         ordered.RemoveAt(fromIdx);
-        ordered.Insert(toIdx, item);
+
+        // Hitung ulang indeks target setelah item dihapus
+        var newTargetIdx = ordered.FindIndex(a => string.Equals(a.Id, targetId, StringComparison.OrdinalIgnoreCase));
+        if (newTargetIdx < 0)
+        {
+            return false;
+        }
+
+        var insertIdx = insertAfter ? newTargetIdx + 1 : newTargetIdx;
+        insertIdx = Math.Clamp(insertIdx, 0, ordered.Count);
+        ordered.Insert(insertIdx, item);
 
         for (var i = 0; i < ordered.Count; i++)
         {

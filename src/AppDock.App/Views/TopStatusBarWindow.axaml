@@ -17,6 +17,36 @@
           BorderBrush="{StaticResource BorderSubtleBrush}"
           BorderThickness="0,0,0,1"
           Padding="12,0">
+    <Border.ContextMenu>
+      <ContextMenu>
+        <MenuItem Header="Open Launchpad" Command="{Binding OpenMiniFromDockCommand}">
+          <MenuItem.Icon>
+            <ctrl:SvgIcon IconName="launchpad" Width="13" Height="13" Foreground="{StaticResource AccentPurpleBrush}" />
+          </MenuItem.Icon>
+        </MenuItem>
+        <MenuItem Header="Open Full AppDock" Command="{Binding OpenFullFromDockCommand}">
+          <MenuItem.Icon>
+            <ctrl:SvgIcon IconName="external-link" Width="13" Height="13" Foreground="{StaticResource AccentBlueBrush}" />
+          </MenuItem.Icon>
+        </MenuItem>
+        <Separator />
+        <MenuItem Header="Dock &amp; Status Bar Settings..." Command="{Binding OpenDockSettingsPageCommand}">
+          <MenuItem.Icon>
+            <ctrl:SvgIcon IconName="dock" Width="13" Height="13" Foreground="{StaticResource AccentBlueBrush}" />
+          </MenuItem.Icon>
+        </MenuItem>
+        <MenuItem Header="{Binding TopBarSwitchModeMenuHeader}" Command="{Binding SwitchTopBarModeCommand}">
+          <MenuItem.Icon>
+            <ctrl:SvgIcon IconName="sliders" Width="13" Height="13" Foreground="{StaticResource AccentGreenBrush}" />
+          </MenuItem.Icon>
+        </MenuItem>
+        <MenuItem Header="{Binding HideTopBarMenuHeader}" Command="{Binding HideTopBarFromContextMenuCommand}">
+          <MenuItem.Icon>
+            <ctrl:SvgIcon IconName="eye-off" Width="13" Height="13" Foreground="{StaticResource TextSecondaryBrush}" />
+          </MenuItem.Icon>
+        </MenuItem>
+      </ContextMenu>
+    </Border.ContextMenu>
     <Grid ColumnDefinitions="*,Auto,*">
 
       <!-- ==================== KIRI: SYSTEM MONITOR (ANTI-JITTER FIXED WIDTHS) ==================== -->
@@ -128,12 +158,30 @@
         </StackPanel>
       </Button>
 
-      <!-- ==================== KANAN: QUICK SETTINGS | QUICK ACTIONS | RESTART & SHUTDOWN ==================== -->
+      <!-- ==================== KANAN: SYSTEM TRAY (^) | QUICK SETTINGS | QUICK ACTIONS | RESTART & SHUTDOWN ==================== -->
       <StackPanel Grid.Column="2"
                   Orientation="Horizontal"
                   HorizontalAlignment="Right"
                   VerticalAlignment="Center"
                   Spacing="5">
+
+        <!-- Tombol System Tray Overflow (^) + Garis Pembatas tepat di kiri Wi-Fi -->
+        <Button Classes="dock-status-btn"
+                IsVisible="{Binding ShowSystemTrayButton}"
+                ToolTip.Tip="Show Hidden Icons (Windows System Tray)"
+                Command="{Binding OpenWindowsSystemTrayCommand}">
+          <ctrl:SvgIcon IconName="arrow-up"
+                        Width="{Binding StatusBarIconSize}"
+                        Height="{Binding StatusBarIconSize}"
+                        Foreground="{StaticResource TextSecondaryBrush}" />
+        </Button>
+
+        <Border Width="1"
+                Height="{Binding DividerHeight}"
+                Background="{StaticResource BorderMainBrush}"
+                VerticalAlignment="Center"
+                Margin="2,0"
+                IsVisible="{Binding ShowDividerAfterSystemTray}" />
 
         <!-- System Quick Settings -->
         <StackPanel Orientation="Horizontal"

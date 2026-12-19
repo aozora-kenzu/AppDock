@@ -75,7 +75,7 @@ public partial class App : Application
             _viewModel.TrayMenuRefreshRequested += RefreshTrayMenu;
             _viewModel.Dock.PropertyChanged += (_, e) =>
             {
-                if (e.PropertyName is nameof(DockViewModel.Enabled) or nameof(DockViewModel.HideWindowsTaskbar))
+                if (e.PropertyName is nameof(DockViewModel.Enabled) or nameof(DockViewModel.StatusBarOnly) or nameof(DockViewModel.HideWindowsTaskbar))
                 {
                     RefreshTrayMenu();
                 }
@@ -153,6 +153,14 @@ public partial class App : Application
                 RefreshTrayMenu();
             };
             menu.Add(dockToggle);
+
+            var statusBarOnlyToggle = new NativeMenuItem(_viewModel.Dock.StatusBarOnly ? "Hide Top Status Bar Only" : "Show Top Status Bar Only");
+            statusBarOnlyToggle.Click += (_, _) =>
+            {
+                _viewModel.Dock.ToggleStatusBarOnlyCommand.Execute(null);
+                RefreshTrayMenu();
+            };
+            menu.Add(statusBarOnlyToggle);
 
             var showHide = new NativeMenuItem("Show / Hide Full AppDock");
             showHide.Click += (_, _) => _mainWindow?.ToggleVisibilityFromHotkey();

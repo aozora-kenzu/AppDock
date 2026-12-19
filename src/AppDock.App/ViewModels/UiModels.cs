@@ -19,9 +19,13 @@ public sealed partial class AppCardViewModel : ObservableObject
     [ObservableProperty] private string _tagsSummary = string.Empty;
     [ObservableProperty] private bool _runAsAdmin;
     [ObservableProperty] private bool _isRunning;
+    [ObservableProperty] private bool _showDropIndicatorLeft;
+    [ObservableProperty] private bool _showDropIndicatorRight;
+    [ObservableProperty] private bool _isDraggingInDock;
 
     public string Id => Model.Id;
     public LaunchTargetKind TargetKind => Model.TargetKind;
+    public string PinMenuHeader => IsPinned ? "Unpin from Dock" : "Pin to Dock";
     public bool HasIcon => IconBitmap is not null;
     public bool ShowFallbackIcon => IconBitmap is null;
     public bool HasTags => !string.IsNullOrWhiteSpace(TagsSummary);
@@ -57,6 +61,11 @@ public sealed partial class AppCardViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(HasIcon));
         OnPropertyChanged(nameof(ShowFallbackIcon));
+    }
+
+    partial void OnIsPinnedChanged(bool value)
+    {
+        OnPropertyChanged(nameof(PinMenuHeader));
     }
 }
 

@@ -23,6 +23,7 @@ public sealed class DockSettings
 {
     // Mode & perilaku Dock
     public bool Enabled { get; set; }
+    public bool StatusBarOnly { get; set; }                 // Aktifkan Top Status Bar saja tanpa Dock (hanya di atas layar)
     public bool AutoHide { get; set; }
     public int AutoHideRevealDelayMs { get; set; } = 0;     // 0 (Instant) - 1000 ms
     public bool AlwaysOnTop { get; set; } = true;
@@ -64,6 +65,7 @@ public sealed class DockSettings
     public bool ShowNetMonitor { get; set; } = true;
 
     // System Quick Settings & Actions langsung di Status Bar
+    public bool ShowSystemTrayButton { get; set; } = true;
     public bool ShowWifiStatus { get; set; } = true;
     public bool ShowBluetoothStatus { get; set; } = true;
     public bool ShowSoundStatus { get; set; } = true;
@@ -76,6 +78,13 @@ public sealed class DockSettings
 
     public void ClampValues()
     {
+        if (StatusBarOnly)
+        {
+            Enabled = false;
+            ShowStatusBar = true;
+            StatusBarPosition = DockStatusBarPosition.TopOfScreen;
+        }
+
         AutoHideRevealDelayMs = Math.Clamp(AutoHideRevealDelayMs, 0, 1000);
         WindowPreviewWidth = Math.Clamp(WindowPreviewWidth, 160, 420);
         IconSize = Math.Clamp(IconSize, 24, 64);
@@ -90,11 +99,18 @@ public sealed class DockSettings
         BackgroundOpacityPercent = Math.Clamp(BackgroundOpacityPercent, 65, 100);
     }
 
-    public static DockSettings CreateDefaults(bool preserveEnabled = false, bool currentEnabled = false)
+    public static DockSettings CreateDefaults(
+        bool preserveEnabled = false,
+        bool currentEnabled = false,
+        bool preserveStatusBarOnly = false,
+        bool currentStatusBarOnly = false)
     {
-        return new DockSettings
+        var defaults = new DockSettings
         {
-            Enabled = preserveEnabled && currentEnabled
+            Enabled = preserveEnabled && currentEnabled,
+            StatusBarOnly = preserveStatusBarOnly && currentStatusBarOnly
         };
+        defaults.ClampValues();
+        return defaults;
     }
 }

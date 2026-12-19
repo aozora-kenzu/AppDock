@@ -11,7 +11,7 @@
         <StackPanel Spacing="3">
           <StackPanel Orientation="Horizontal" Spacing="8">
             <ctrl:SvgIcon IconName="dock" Width="18" Height="18" Foreground="{StaticResource AccentBlueBrush}" VerticalAlignment="Center" />
-            <TextBlock Text="Desktop Dock &amp; Attached Status Bar"
+            <TextBlock Text="Desktop Dock &amp; Status Bar"
                        FontSize="16"
                        FontWeight="Bold"
                        Foreground="{StaticResource TextPrimaryBrush}"
@@ -28,7 +28,7 @@
                          Foreground="{Binding DockStatusBadgeBrush}" />
             </Border>
           </StackPanel>
-          <TextBlock Text="macOS-style 1-click app dock with a thin status bar attached directly on top. Every change applies live and saves portably to data/settings.json."
+          <TextBlock Text="macOS-style 1-click app dock and thin status bar (attached to Dock, detached at top, or Top Status Bar Only without Dock). Every change applies live and saves portably to data/settings.json."
                      FontSize="11.5"
                      Foreground="{StaticResource TextSecondaryBrush}"
                      TextWrapping="Wrap" />
@@ -51,7 +51,17 @@
               <TextBlock Text="Reset Defaults" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
-          <Button Classes="btn btn-primary"
+          <Button Classes="btn"
+                  Classes.btn-primary="{Binding StatusBarOnly}"
+                  ToolTip.Tip="Enable Top Status Bar Only without Desktop Dock (top of screen only)"
+                  Command="{Binding ToggleStatusBarOnlyCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <ctrl:SvgIcon IconName="cpu" Width="13" Height="13" Foreground="{StaticResource TextPrimaryBrush}" />
+              <TextBlock Text="Status Bar Only" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Classes="btn"
+                  Classes.btn-primary="{Binding Enabled}"
                   Command="{Binding ToggleDockEnabledCommand}">
             <StackPanel Orientation="Horizontal" Spacing="6">
               <ctrl:SvgIcon IconName="dock" Width="13" Height="13" Foreground="{StaticResource TextPrimaryBrush}" />
@@ -66,41 +76,44 @@
         <StackPanel Spacing="12">
           <StackPanel Orientation="Horizontal" Spacing="8">
             <ctrl:SvgIcon IconName="rocket" Width="15" Height="15" Foreground="{StaticResource AccentGreenBrush}" />
-            <TextBlock Text="Dock Mode &amp; Behavior" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+            <TextBlock Text="Dock &amp; Status Bar Mode" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
           </StackPanel>
 
-          <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="20" RowSpacing="10">
+          <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="20" RowSpacing="10">
             <CheckBox Grid.Row="0" Grid.Column="0"
                       IsChecked="{Binding Enabled, Mode=TwoWay}"
                       Content="Enable Desktop Dock (floating bottom bar)" />
             <CheckBox Grid.Row="0" Grid.Column="1"
-                      IsChecked="{Binding AutoHide, Mode=TwoWay}"
-                      Content="Auto-Hide Dock (smooth slide reveal at bottom edge)" />
+                      IsChecked="{Binding StatusBarOnly, Mode=TwoWay}"
+                      Content="Status Bar Only — Top of Screen (without Dock)" />
 
             <CheckBox Grid.Row="1" Grid.Column="0"
-                      IsChecked="{Binding AlwaysOnTop, Mode=TwoWay}"
-                      Content="Keep Dock Always on Top (Topmost)" />
+                      IsChecked="{Binding AutoHide, Mode=TwoWay}"
+                      Content="Auto-Hide Dock (smooth slide reveal at bottom edge)" />
             <CheckBox Grid.Row="1" Grid.Column="1"
-                      IsChecked="{Binding HoverZoomEffect, Mode=TwoWay}"
-                      Content="Smooth hover lift &amp; zoom animation" />
+                      IsChecked="{Binding AlwaysOnTop, Mode=TwoWay}"
+                      Content="Keep Dock &amp; Top Bar Always on Top (Topmost)" />
 
             <CheckBox Grid.Row="2" Grid.Column="0"
+                      IsChecked="{Binding HoverZoomEffect, Mode=TwoWay}"
+                      Content="Smooth hover lift &amp; zoom animation" />
+            <CheckBox Grid.Row="2" Grid.Column="1"
                       IsChecked="{Binding ShowAppLabels, Mode=TwoWay}"
                       Content="Show application names below dock icons" />
-            <CheckBox Grid.Row="2" Grid.Column="1"
-                      IsChecked="{Binding ShowRunningIndicator, Mode=TwoWay}"
-                      Content="Show running process indicator dot" />
 
             <CheckBox Grid.Row="3" Grid.Column="0"
+                      IsChecked="{Binding ShowRunningIndicator, Mode=TwoWay}"
+                      Content="Show running process indicator dot" />
+            <CheckBox Grid.Row="3" Grid.Column="1"
                       IsChecked="{Binding ShowMiniLauncherInDock, Mode=TwoWay}"
                       Content="Pin Launchpad icon inside Dock" />
-            <CheckBox Grid.Row="3" Grid.Column="1"
+
+            <CheckBox Grid.Row="4" Grid.Column="0"
                       IsChecked="{Binding HideWindowsTaskbar, Mode=TwoWay}"
                       Content="Hide Windows Taskbar while Dock is active (auto-restored on exit)" />
-
-            <CheckBox Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="2"
+            <CheckBox Grid.Row="4" Grid.Column="1"
                       IsChecked="{Binding ShowWindowHoverPreview, Mode=TwoWay}"
-                      Content="Show live window highlight preview on hover (supports single &amp; multiple open windows)" />
+                      Content="Show live window highlight preview on hover (single &amp; multi-window)" />
 
             <!-- Auto-Hide Reveal Delay (Instant 0 ms - 1000 ms) & Window Preview Size -->
             <StackPanel Grid.Row="5" Grid.Column="0" Spacing="3" IsEnabled="{Binding AutoHide}" Margin="0,2,0,0">
@@ -279,11 +292,12 @@
             </StackPanel>
           </Grid>
 
-          <!-- Pilihan Posisi Status Bar: menempel di Dock vs terpisah di atas layar (macOS / Ubuntu) -->
+          <!-- Pilihan Posisi Status Bar: menempel di Dock vs terpisah di atas layar (terkunci ke atas layar saat Status Bar Only) -->
           <Grid ColumnDefinitions="170,280,*" ColumnSpacing="10" IsEnabled="{Binding ShowStatusBar}">
             <TextBlock Text="Status Bar Position" VerticalAlignment="Center" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
             <ComboBox Grid.Column="1"
                       HorizontalAlignment="Stretch"
+                      IsEnabled="{Binding CanChangeStatusBarPosition}"
                       ItemsSource="{Binding StatusBarPositions}"
                       SelectedItem="{Binding StatusBarPosition, Mode=TwoWay}">
               <ComboBox.ItemTemplate>
@@ -293,9 +307,10 @@
               </ComboBox.ItemTemplate>
             </ComboBox>
             <TextBlock Grid.Column="2"
-                       Text="Attach above the Dock capsule or detach to a full-width top screen bar."
+                       Text="{Binding StatusBarPositionHint}"
                        FontSize="10.5"
                        Foreground="{StaticResource TextMutedBrush}"
+                       TextWrapping="Wrap"
                        VerticalAlignment="Center" />
           </Grid>
 
@@ -329,6 +344,7 @@
             <Border Grid.Row="1" Grid.Column="0" Classes="gh-subcard">
               <StackPanel Spacing="7">
                 <TextBlock Text="SYSTEM QUICK SETTINGS (DIRECT IN BAR)" FontSize="10" FontWeight="Bold" Foreground="{StaticResource TextMutedBrush}" />
+                <CheckBox IsChecked="{Binding ShowSystemTrayButton, Mode=TwoWay}" Content="System Tray Overflow Button (^) next to Wi-Fi" />
                 <CheckBox IsChecked="{Binding ShowWifiStatus, Mode=TwoWay}" Content="Wi-Fi / LAN Status &amp; SSID" />
                 <CheckBox IsChecked="{Binding ShowBluetoothStatus, Mode=TwoWay}" Content="Bluetooth Radio &amp; Connected Devices" />
                 <CheckBox IsChecked="{Binding ShowSoundStatus, Mode=TwoWay}" Content="Sound / Master Volume (Slider + Wheel)" />
@@ -343,7 +359,7 @@
                 <CheckBox IsChecked="{Binding ShowQuickSettingsButton, Mode=TwoWay}" Content="Windows Quick Settings Button (Win+A)" />
                 <CheckBox IsChecked="{Binding ShowAppDockShortcuts, Mode=TwoWay}" Content="Open Full AppDock Shortcut" />
                 <CheckBox IsChecked="{Binding ShowPowerActions, Mode=TwoWay}" Content="Restart &amp; Shutdown Buttons (with confirmation popup)" />
-                <TextBlock Text="Tip: Scroll your mouse wheel over the Sound indicator in the status bar to adjust master volume quickly."
+                <TextBlock Text="Tips: Right-click any Dock icon for quick actions, drag icons to reorder, or drop shortcuts (.exe/.lnk) straight onto the Dock."
                            FontSize="10.5"
                            Foreground="{StaticResource TextMutedBrush}"
                            TextWrapping="Wrap"

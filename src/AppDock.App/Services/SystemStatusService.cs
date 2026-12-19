@@ -151,6 +151,60 @@ public sealed class SystemStatusService
         catch { }
     }
 
+    // Membuka atau menutup popup System Tray Overflow ("Show hidden icons" ^) bawaan Windows 10/11
+    // Tetap bekerja mulus meskipun Hide Windows Taskbar aktif dengan menampilkan tray sementara lalu menyembunyikannya kembali
+    public static void OpenWindowsSystemTrayOverflow(TaskbarVisibilityService? taskbarService = null)
+    {
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                const byte vkLWin = 0x5B;
+                const byte vkB = 0x42;
+                const byte vkSpace = 0x20;
+                const byte vkReturn = 0x0D;
+                const byte vkEscape = 0x1B;
+                const uint keyEventKeyUp = 0x0002;
+
+                if (TaskbarVisibilityService.IsTrayOverflowVisible())
+                {
+                    keybd_event(vkEscape, 0, 0, UIntPtr.Zero);
+                    keybd_event(vkEscape, 0, keyEventKeyUp, UIntPtr.Zero);
+                    Thread.Sleep(60);
+                    taskbarService?.EndTemporaryTrayReveal();
+                    return;
+                }
+
+                if (taskbarService?.IsHiddenByAppDock == true)
+                {
+                    taskbarService.BeginTemporaryTrayReveal();
+                    Thread.Sleep(110);
+                }
+
+                // Fokuskan chevron "Show hidden icons" via Win+B lalu buka dengan Space
+                keybd_event(vkLWin, 0, 0, UIntPtr.Zero);
+                keybd_event(vkB, 0, 0, UIntPtr.Zero);
+                keybd_event(vkB, 0, keyEventKeyUp, UIntPtr.Zero);
+                keybd_event(vkLWin, 0, keyEventKeyUp, UIntPtr.Zero);
+
+                Thread.Sleep(100);
+
+                keybd_event(vkSpace, 0, 0, UIntPtr.Zero);
+                keybd_event(vkSpace, 0, keyEventKeyUp, UIntPtr.Zero);
+
+                Thread.Sleep(140);
+
+                // Fallback jika build Windows tertentu memerlukan Enter alih-alih Space
+                if (!TaskbarVisibilityService.IsTrayOverflowVisible())
+                {
+                    keybd_event(vkReturn, 0, 0, UIntPtr.Zero);
+                    keybd_event(vkReturn, 0, keyEventKeyUp, UIntPtr.Zero);
+                }
+            }
+            catch { }
+        });
+    }
+
     public static void OpenSystemSettingsUri(string uri)
     {
         try

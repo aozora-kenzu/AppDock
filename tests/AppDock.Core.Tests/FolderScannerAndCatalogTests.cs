@@ -247,6 +247,7 @@ public sealed class FolderScannerAndCatalogTests : IDisposable
 
         var settings = storage.LoadSettings();
         Assert.False(settings.Dock.Enabled);
+        Assert.False(settings.Dock.StatusBarOnly);
         Assert.False(settings.Dock.HideWindowsTaskbar);
         Assert.Equal(0, settings.Dock.AutoHideRevealDelayMs);
         Assert.True(settings.Dock.ShowWindowHoverPreview);
@@ -254,6 +255,7 @@ public sealed class FolderScannerAndCatalogTests : IDisposable
         Assert.True(settings.Dock.ShowStatusBar);
         Assert.True(settings.Dock.ShowSectionDividers);
         Assert.True(settings.Dock.ShowStorageMonitor);
+        Assert.True(settings.Dock.ShowSystemTrayButton);
         Assert.True(settings.Dock.ShowMiniLauncherInDock);
         Assert.True(settings.Dock.ShowPowerActions);
         Assert.Equal(DockMiniLauncherPosition.Right, settings.Dock.MiniLauncherPosition);
@@ -271,6 +273,7 @@ public sealed class FolderScannerAndCatalogTests : IDisposable
         settings.Dock.ContentMode = DockContentMode.PinnedOnly;
         settings.Dock.ShowNetMonitor = false;
         settings.Dock.ShowStorageMonitor = false;
+        settings.Dock.ShowSystemTrayButton = false;
         settings.Dock.ShowMiniLauncherInDock = false;
         settings.Dock.ShowPowerActions = false;
         settings.Dock.MiniLauncherPosition = DockMiniLauncherPosition.Left;
@@ -291,6 +294,7 @@ public sealed class FolderScannerAndCatalogTests : IDisposable
         Assert.Equal(DockContentMode.PinnedOnly, reloaded.Dock.ContentMode);
         Assert.False(reloaded.Dock.ShowNetMonitor);
         Assert.False(reloaded.Dock.ShowStorageMonitor);
+        Assert.False(reloaded.Dock.ShowSystemTrayButton);
         Assert.False(reloaded.Dock.ShowMiniLauncherInDock);
         Assert.False(reloaded.Dock.ShowPowerActions);
         Assert.Equal(DockMiniLauncherPosition.Left, reloaded.Dock.MiniLauncherPosition);
@@ -426,5 +430,54 @@ public sealed class FolderScannerAndCatalogTests : IDisposable
         Assert.True(AppCatalogService.FuzzyMatchScore(vsCode, "vs code") > 0);
         Assert.True(AppCatalogService.FuzzyMatchScore(vsCode, "vsc") >= 500);
         Assert.True(AppCatalogService.FuzzyMatchScore(appDock, "dock") >= 700); // CamelCase boundary
+    }
+
+    [Fact]
+    public void CatalogReorder_SupportsInsertBeforeAfter_AndSyncPinnedWithTarget()
+    {
+        var appRoot = Path.Combine(_tempRoot, "ReorderCheck");
+        var storage = new PortableStorageService(appRoot);
+        var log = new LogService(storage.LogsDir);
+        var resolver = new ShortcutResolverService();
+        var scanner = new FolderScannerService(resolver);
+        var catalog = new AppCatalogService(storage, resolver, scanner, log);
+        catalog.LoadAll();
+
+        var a = new AppEntry { Id = "a", Name = "Alpha", TargetPath = "https://example.com/a", IsPinned = true, SortOrder = 0 };
+        var b = new AppEntry { Id = "b", Name = "Beta", TargetPath = "https://example.com/b", IsPinned = true, SortOrder = 1 };
+        var c = new AppEntry { Id = "c", Name = "Gamma", TargetPath = "https://example.com/c", IsPinned = false, SortOrder = 2 };
+        catalog.Apps.AddRange([a, b, c]);
+        catalog.SaveAll();
+
+        // Pindahkan Alpha ke kanan Beta (insertAfter: true) -> urutan menjadi Beta, Alpha, Gamma
+        Assert.True(catalog.ReorderApp("a", "b", insertAfter: true, syncPinnedWithTarget: true));
+        Assert.Equal(["b", "a", "c"], catalog.QueryApps(null, "All", null, null).Select(static x => x.Id).ToArray());
+
+        // Pindahkan Gamma (tidak di-pin) ke kiri Beta (di-pin) dengan syncPinnedWithTarget: true -> Gamma ikut di-pin & berada di urutan pertama
+        Assert.True(catalog.ReorderApp("c", "b", insertAfter: false, syncPinnedWithTarget: true));
+        var ordered = catalog.QueryApps(null, "All", null, null);
+        Assert.Equal(["c", "b", "a"], ordered.Select(static x => x.Id).ToArray());
+        Assert.True(ordered[0].IsPinned);
+    }
+
+    [Fact]
+    public void DockSettings_StatusBarOnly_ForcesTopOfScreen_AndDisablesDock()
+    {
+        var appRoot = Path.Combine(_tempRoot, "StatusBarOnlyCheck");
+        var storage = new PortableStorageService(appRoot);
+
+        var settings = storage.LoadSettings();
+        settings.Dock.Enabled = true;
+        settings.Dock.StatusBarOnly = true;
+        settings.Dock.ShowStatusBar = false;
+        settings.Dock.StatusBarPosition = DockStatusBarPosition.AttachedToDock;
+
+        storage.SaveSettings(settings);
+        var reloaded = storage.LoadSettings();
+
+        Assert.True(reloaded.Dock.StatusBarOnly);
+        Assert.False(reloaded.Dock.Enabled);
+        Assert.True(reloaded.Dock.ShowStatusBar);
+        Assert.Equal(DockStatusBarPosition.TopOfScreen, reloaded.Dock.StatusBarPosition);
     }
 }

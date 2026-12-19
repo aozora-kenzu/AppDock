@@ -19,8 +19,16 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
     private readonly SystemStatusService _statusService;
     private readonly TaskbarVisibilityService _taskbarService;
     private readonly Action<AppEntry> _launchEntry;
+    private readonly Action<AppEntry> _launchEntryAsAdmin;
+    private readonly Action<AppEntry> _openContainingFolder;
+    private readonly Action<AppEntry> _editEntry;
+    private readonly Action<AppEntry> _togglePinEntry;
+    private readonly Action<AppEntry> _removeEntry;
     private readonly Action _openMiniLauncher;
     private readonly Action _openFullAppDock;
+    private readonly Action _openDockSettings;
+    private readonly Action _openLaunchpadSettings;
+    private readonly Action _notifyCatalogChanged;
     private readonly Action<string, string, AppLogLevel> _showToast;
 
     private readonly DispatcherTimer _clockTimer;
@@ -41,6 +49,7 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
 
     // ==================== PENGATURAN DOCK (PERSISTEN KE data/settings.json) ====================
     [ObservableProperty] private bool _enabled;
+    [ObservableProperty] private bool _statusBarOnly;
     [ObservableProperty] private bool _autoHide;
     [ObservableProperty] private int _autoHideRevealDelayMs = 0;
     [ObservableProperty] private bool _alwaysOnTop = true;
@@ -74,6 +83,7 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
     [ObservableProperty] private bool _showRamMonitor = true;
     [ObservableProperty] private bool _showStorageMonitor = true;
     [ObservableProperty] private bool _showNetMonitor = true;
+    [ObservableProperty] private bool _showSystemTrayButton = true;
     [ObservableProperty] private bool _showWifiStatus = true;
     [ObservableProperty] private bool _showBluetoothStatus = true;
     [ObservableProperty] private bool _showSoundStatus = true;
@@ -83,6 +93,9 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
     [ObservableProperty] private bool _showPowerActions = true;
     [ObservableProperty] private bool _showMiniLauncherInDock = true;
     [ObservableProperty] private DockMiniLauncherPosition _miniLauncherPosition = DockMiniLauncherPosition.Right;
+
+    // State drag-and-drop eksternal di atas Dock
+    [ObservableProperty] private bool _isExternalFileDragOver;
 
     // ==================== TELEMETRI LIVE STATUS BAR ====================
     [ObservableProperty] private string _dateTimeText = string.Empty;
@@ -130,10 +143,14 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
     // ==================== COMPUTED LAYOUT & STYLING PROPERTIES ====================
     public bool HasDockApps => DockApps.Count > 0;
     public bool ShowEmptyDockHint => DockApps.Count == 0;
-    public string DockStatusBadgeText => Enabled ? "ON" : "OFF";
+    public bool ShowDockWindow => Enabled && !StatusBarOnly;
+    public bool IsAnyDesktopBarActive => Enabled || StatusBarOnly;
+    public string DockStatusBadgeText => Enabled ? "ON" : (StatusBarOnly ? "TOP BAR" : "OFF");
     public IBrush DockStatusBadgeBrush => Enabled
         ? SolidColorBrush.Parse("#3fb950")
-        : SolidColorBrush.Parse("#7d8590");
+        : StatusBarOnly
+            ? SolidColorBrush.Parse("#58a6ff")
+            : SolidColorBrush.Parse("#7d8590");
 
     public double FallbackIconSize => Math.Round(IconSize * 0.70, 1);
     public string AutoHideRevealDelayText => AutoHideRevealDelayMs <= 0 ? "Instant (0 ms)" : $"{AutoHideRevealDelayMs} ms";
@@ -162,10 +179,16 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
     public bool ShowMiniLauncherLeftDivider => ShowMiniLauncherOnLeft && HasDockApps;
     public bool ShowMiniLauncherRightDivider => ShowMiniLauncherOnRight && HasDockApps;
 
-    // Penempatan Status Bar: menempel di Dock bawah vs terpisah di atas layar (macOS / Ubuntu)
-    public bool ShowAttachedStatusBar => ShowStatusBar && StatusBarPosition == DockStatusBarPosition.AttachedToDock;
-    public bool ShowTopScreenStatusBar => Enabled && ShowStatusBar && StatusBarPosition == DockStatusBarPosition.TopOfScreen;
-    public PlacementMode StatusBarFlyoutPlacement => StatusBarPosition == DockStatusBarPosition.TopOfScreen
+    // Penempatan Status Bar: menempel di Dock bawah vs terpisah di atas layar (atau Status Bar Only khusus atas layar)
+    public bool ShowAttachedStatusBar => Enabled && !StatusBarOnly && ShowStatusBar && StatusBarPosition == DockStatusBarPosition.AttachedToDock;
+    public bool ShowTopScreenStatusBar => (StatusBarOnly && ShowStatusBar) || (Enabled && ShowStatusBar && StatusBarPosition == DockStatusBarPosition.TopOfScreen);
+    public bool CanChangeStatusBarPosition => ShowStatusBar && !StatusBarOnly;
+    public string StatusBarPositionHint => StatusBarOnly
+        ? "Locked to Top of Screen in Status Bar Only mode (Desktop Dock is off)."
+        : "Attach above the Dock capsule or detach to a full-width top screen bar.";
+    public string TopBarSwitchModeMenuHeader => StatusBarOnly ? "Switch to Dock + Status Bar" : "Switch to Status Bar Only";
+    public string HideTopBarMenuHeader => StatusBarOnly ? "Disable Top Status Bar" : "Hide Top Status Bar";
+    public PlacementMode StatusBarFlyoutPlacement => (StatusBarOnly || StatusBarPosition == DockStatusBarPosition.TopOfScreen)
         ? PlacementMode.Bottom
         : PlacementMode.Top;
 
@@ -203,16 +226,21 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
     public bool HasSystemMonitorSection => ShowCpuMonitor || ShowRamMonitor || ShowStorageItem || ShowNetMonitor;
     public bool HasDateTimeSection => ShowDateTime;
     public bool HasQuickSettingsSection => ShowWifiStatus || ShowBluetoothStatus || ShowSoundItem || ShowBatteryItem;
+    public bool HasTrayOrQuickSettingsSection => ShowSystemTrayButton || HasQuickSettingsSection;
     public bool HasQuickActionsSection => ShowQuickSettingsButton || ShowAppDockShortcuts;
     public bool HasPowerSection => ShowPowerActions;
 
     public bool ShowDividerAfterMonitor => ShowSectionDividers && HasSystemMonitorSection &&
-                                           (HasDateTimeSection || HasQuickSettingsSection || HasQuickActionsSection || HasPowerSection);
+                                           (HasDateTimeSection || HasTrayOrQuickSettingsSection || HasQuickActionsSection || HasPowerSection);
     public bool ShowDividerAfterDateTime => ShowSectionDividers && HasDateTimeSection &&
-                                            (HasQuickSettingsSection || HasQuickActionsSection || HasPowerSection);
-    public bool ShowDividerAfterQuickSettings => ShowSectionDividers && HasQuickSettingsSection &&
+                                            (HasTrayOrQuickSettingsSection || HasQuickActionsSection || HasPowerSection);
+    public bool ShowDividerAfterSystemTray => ShowSectionDividers && ShowSystemTrayButton && HasQuickSettingsSection;
+    public bool ShowDividerAfterQuickSettings => ShowSectionDividers && HasTrayOrQuickSettingsSection &&
                                                  (HasQuickActionsSection || HasPowerSection);
     public bool ShowDividerAfterQuickActions => ShowSectionDividers && HasQuickActionsSection && HasPowerSection;
+
+    public string AutoHideMenuHeader => AutoHide ? "Disable Auto-Hide Dock" : "Enable Auto-Hide Dock";
+    public string HideTaskbarMenuHeader => HideWindowsTaskbar ? "Restore Windows Taskbar" : "Hide Windows Taskbar";
 
     public DockViewModel(
         AppCatalogService catalog,
@@ -220,8 +248,16 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
         SystemStatusService statusService,
         TaskbarVisibilityService taskbarService,
         Action<AppEntry> launchEntry,
+        Action<AppEntry> launchEntryAsAdmin,
+        Action<AppEntry> openContainingFolder,
+        Action<AppEntry> editEntry,
+        Action<AppEntry> togglePinEntry,
+        Action<AppEntry> removeEntry,
         Action openMiniLauncher,
         Action openFullAppDock,
+        Action openDockSettings,
+        Action openLaunchpadSettings,
+        Action notifyCatalogChanged,
         Action<string, string, AppLogLevel> showToast)
     {
         _catalog = catalog;
@@ -229,8 +265,16 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
         _statusService = statusService;
         _taskbarService = taskbarService;
         _launchEntry = launchEntry;
+        _launchEntryAsAdmin = launchEntryAsAdmin;
+        _openContainingFolder = openContainingFolder;
+        _editEntry = editEntry;
+        _togglePinEntry = togglePinEntry;
+        _removeEntry = removeEntry;
         _openMiniLauncher = openMiniLauncher;
         _openFullAppDock = openFullAppDock;
+        _openDockSettings = openDockSettings;
+        _openLaunchpadSettings = openLaunchpadSettings;
+        _notifyCatalogChanged = notifyCatalogChanged;
         _showToast = showToast;
 
         _clockTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
@@ -258,6 +302,7 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
         try
         {
             Enabled = d.Enabled;
+            StatusBarOnly = d.StatusBarOnly;
             AutoHide = d.AutoHide;
             AutoHideRevealDelayMs = d.AutoHideRevealDelayMs;
             AlwaysOnTop = d.AlwaysOnTop;
@@ -291,6 +336,7 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
             ShowRamMonitor = d.ShowRamMonitor;
             ShowStorageMonitor = d.ShowStorageMonitor;
             ShowNetMonitor = d.ShowNetMonitor;
+            ShowSystemTrayButton = d.ShowSystemTrayButton;
             ShowWifiStatus = d.ShowWifiStatus;
             ShowBluetoothStatus = d.ShowBluetoothStatus;
             ShowSoundStatus = d.ShowSoundStatus;
@@ -349,13 +395,216 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
     // ==================== COMMANDS ====================
 
     [RelayCommand]
-    private void ToggleDockEnabled() => Enabled = !Enabled;
+    private void ToggleDockEnabled()
+    {
+        if (Enabled)
+        {
+            Enabled = false;
+        }
+        else
+        {
+            Enabled = true;
+        }
+    }
+
+    [RelayCommand]
+    private void ToggleStatusBarOnly()
+    {
+        StatusBarOnly = !StatusBarOnly;
+    }
+
+    [RelayCommand]
+    private void SwitchTopBarMode()
+    {
+        if (StatusBarOnly)
+        {
+            Enabled = true;
+        }
+        else
+        {
+            StatusBarOnly = true;
+        }
+    }
+
+    [RelayCommand]
+    private void HideTopBarFromContextMenu()
+    {
+        if (StatusBarOnly)
+        {
+            StatusBarOnly = false;
+        }
+        else
+        {
+            ShowStatusBar = false;
+        }
+    }
 
     [RelayCommand]
     private void LaunchDockApp(AppCardViewModel? card)
     {
         if (card is null) return;
         _launchEntry(card.Model);
+    }
+
+    [RelayCommand]
+    private void LaunchDockAppAsAdmin(AppCardViewModel? card)
+    {
+        if (card is null) return;
+        _launchEntryAsAdmin(card.Model);
+    }
+
+    [RelayCommand]
+    private void OpenDockAppFolder(AppCardViewModel? card)
+    {
+        if (card is null) return;
+        _openContainingFolder(card.Model);
+    }
+
+    [RelayCommand]
+    private void TogglePinDockApp(AppCardViewModel? card)
+    {
+        if (card is null) return;
+        _togglePinEntry(card.Model);
+    }
+
+    [RelayCommand]
+    private void EditDockApp(AppCardViewModel? card)
+    {
+        if (card is null) return;
+        _editEntry(card.Model);
+    }
+
+    [RelayCommand]
+    private void RemoveDockApp(AppCardViewModel? card)
+    {
+        if (card is null) return;
+        _removeEntry(card.Model);
+    }
+
+    [RelayCommand]
+    private void CloseDockAppWindows(AppCardViewModel? card)
+    {
+        if (card is null) return;
+        var windows = RunningWindowService.FindMatchingWindows(card.Model);
+        foreach (var win in windows)
+        {
+            RunningWindowService.CloseWindow(win.Hwnd);
+        }
+
+        if (windows.Count > 0)
+        {
+            _ = Task.Run(async () =>
+            {
+                await Task.Delay(350);
+                await PollTelemetryAsync();
+            });
+        }
+    }
+
+    [RelayCommand]
+    private void ToggleAutoHide() => AutoHide = !AutoHide;
+
+    [RelayCommand]
+    private void ToggleHideWindowsTaskbar() => HideWindowsTaskbar = !HideWindowsTaskbar;
+
+    [RelayCommand]
+    private void OpenDockSettingsPage() => _openDockSettings();
+
+    [RelayCommand]
+    private void OpenLaunchpadSettingsPage() => _openLaunchpadSettings();
+
+    [RelayCommand]
+    private void OpenWindowsSystemTray() => SystemStatusService.OpenWindowsSystemTrayOverflow(_taskbarService);
+
+    public bool ReorderDockApps(string draggedId, string targetId, bool insertAfter)
+    {
+        if (!_catalog.ReorderApp(draggedId, targetId, insertAfter, syncPinnedWithTarget: true))
+        {
+            return false;
+        }
+
+        _notifyCatalogChanged();
+        return true;
+    }
+
+    public int HandleExternalFilesDroppedOnDock(IReadOnlyList<string> paths, string? targetAppId, bool insertAfter)
+    {
+        if (paths.Count == 0) return 0;
+
+        var addedEntries = new List<AppEntry>();
+        var unsupported = 0;
+
+        foreach (var rawPath in paths)
+        {
+            if (string.IsNullOrWhiteSpace(rawPath) || !File.Exists(rawPath))
+            {
+                unsupported++;
+                continue;
+            }
+
+            if (!ShortcutResolverService.IsSupportedFile(rawPath))
+            {
+                unsupported++;
+                continue;
+            }
+
+            var entry = _catalog.AddOrUpdateFromFile(rawPath, "General");
+            if (entry is not null)
+            {
+                entry.IsPinned = true;
+                addedEntries.Add(entry);
+            }
+        }
+
+        if (addedEntries.Count > 0)
+        {
+            // Jika dijatuhkan di atas ikon tertentu, sisipkan tepat di sisi kiri/kanan ikon target tersebut
+            if (!string.IsNullOrWhiteSpace(targetAppId))
+            {
+                var anchorId = targetAppId;
+                var after = insertAfter;
+                foreach (var entry in addedEntries)
+                {
+                    if (!string.Equals(entry.Id, anchorId, StringComparison.OrdinalIgnoreCase))
+                    {
+                        _catalog.ReorderApp(entry.Id, anchorId, after, syncPinnedWithTarget: false);
+                        anchorId = entry.Id;
+                        after = true;
+                    }
+                }
+            }
+
+            _catalog.SaveAll();
+            _notifyCatalogChanged();
+            _showToast(
+                "Added to Dock",
+                addedEntries.Count == 1
+                    ? $"Pinned '{addedEntries[0].Name}' directly to Dock."
+                    : $"Pinned {addedEntries.Count} application(s) directly to Dock.",
+                AppLogLevel.Success);
+            return addedEntries.Count;
+        }
+
+        if (unsupported > 0)
+        {
+            _showToast(
+                "Unsupported Drop",
+                "Drop .exe, .lnk, .bat, .cmd, .ps1, or .url files directly onto the Dock.",
+                AppLogLevel.Warning);
+        }
+
+        return 0;
+    }
+
+    public void ClearAllDropIndicators()
+    {
+        foreach (var card in DockApps)
+        {
+            card.ShowDropIndicatorLeft = false;
+            card.ShowDropIndicatorRight = false;
+            card.IsDraggingInDock = false;
+        }
+        IsExternalFileDragOver = false;
     }
 
     [RelayCommand]
@@ -412,7 +661,12 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
     private void ResetDockDefaults()
     {
         var currentEnabled = Enabled;
-        _catalog.Settings.Dock = DockSettings.CreateDefaults(preserveEnabled: true, currentEnabled: currentEnabled);
+        var currentStatusBarOnly = StatusBarOnly;
+        _catalog.Settings.Dock = DockSettings.CreateDefaults(
+            preserveEnabled: true,
+            currentEnabled: currentEnabled,
+            preserveStatusBarOnly: true,
+            currentStatusBarOnly: currentStatusBarOnly);
         _catalog.SaveSettings();
         LoadFromSettings();
         DockVisibilityOrLayoutChanged?.Invoke();
@@ -453,6 +707,15 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
 
     partial void OnEnabledChanged(bool value)
     {
+        if (!_suppressUpdates && value && StatusBarOnly)
+        {
+            _suppressUpdates = true;
+            StatusBarOnly = false;
+            _suppressUpdates = false;
+        }
+
+        OnPropertyChanged(nameof(ShowDockWindow));
+        OnPropertyChanged(nameof(IsAnyDesktopBarActive));
         OnPropertyChanged(nameof(DockStatusBadgeText));
         OnPropertyChanged(nameof(DockStatusBadgeBrush));
         NotifyStatusBarPlacementProperties();
@@ -461,7 +724,33 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
         OnSettingChanged(refreshApps: value);
     }
 
-    partial void OnAutoHideChanged(bool value) => OnSettingChanged();
+    partial void OnStatusBarOnlyChanged(bool value)
+    {
+        if (!_suppressUpdates && value)
+        {
+            _suppressUpdates = true;
+            Enabled = false;
+            ShowStatusBar = true;
+            StatusBarPosition = DockStatusBarPosition.TopOfScreen;
+            _suppressUpdates = false;
+        }
+
+        OnPropertyChanged(nameof(ShowDockWindow));
+        OnPropertyChanged(nameof(IsAnyDesktopBarActive));
+        OnPropertyChanged(nameof(DockStatusBadgeText));
+        OnPropertyChanged(nameof(DockStatusBadgeBrush));
+        NotifyStatusBarPlacementProperties();
+        NotifyDividerProperties();
+        SyncTimersWithEnabledState();
+        SyncWorkspaceLayout();
+        OnSettingChanged();
+    }
+
+    partial void OnAutoHideChanged(bool value)
+    {
+        OnPropertyChanged(nameof(AutoHideMenuHeader));
+        OnSettingChanged();
+    }
 
     partial void OnAutoHideRevealDelayMsChanged(int value)
     {
@@ -473,6 +762,7 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
 
     partial void OnHideWindowsTaskbarChanged(bool value)
     {
+        OnPropertyChanged(nameof(HideTaskbarMenuHeader));
         SyncWorkspaceLayout();
         OnSettingChanged();
     }
@@ -556,6 +846,18 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
 
     partial void OnShowStatusBarChanged(bool value)
     {
+        if (!_suppressUpdates && !value && StatusBarOnly)
+        {
+            _suppressUpdates = true;
+            StatusBarOnly = false;
+            _suppressUpdates = false;
+            OnPropertyChanged(nameof(ShowDockWindow));
+            OnPropertyChanged(nameof(IsAnyDesktopBarActive));
+            OnPropertyChanged(nameof(DockStatusBadgeText));
+            OnPropertyChanged(nameof(DockStatusBadgeBrush));
+            SyncTimersWithEnabledState();
+        }
+
         NotifyStatusBarPlacementProperties();
         SyncWorkspaceLayout();
         OnStatusModuleSettingChanged();
@@ -563,6 +865,13 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
 
     partial void OnStatusBarPositionChanged(DockStatusBarPosition value)
     {
+        if (!_suppressUpdates && StatusBarOnly && value != DockStatusBarPosition.TopOfScreen)
+        {
+            _suppressUpdates = true;
+            StatusBarPosition = DockStatusBarPosition.TopOfScreen;
+            _suppressUpdates = false;
+        }
+
         NotifyStatusBarPlacementProperties();
         SyncWorkspaceLayout();
         OnSettingChanged();
@@ -602,6 +911,7 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
     partial void OnShowRamMonitorChanged(bool value) => OnStatusModuleSettingChanged(repoll: true);
     partial void OnShowStorageMonitorChanged(bool value) => OnStatusModuleSettingChanged(repoll: true);
     partial void OnShowNetMonitorChanged(bool value) => OnStatusModuleSettingChanged(repoll: true);
+    partial void OnShowSystemTrayButtonChanged(bool value) => OnStatusModuleSettingChanged();
     partial void OnShowWifiStatusChanged(bool value) => OnStatusModuleSettingChanged(repoll: true);
     partial void OnShowBluetoothStatusChanged(bool value) => OnStatusModuleSettingChanged(repoll: true);
     partial void OnShowSoundStatusChanged(bool value) => OnStatusModuleSettingChanged(repoll: true);
@@ -634,7 +944,7 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
     {
         NotifyDividerProperties();
         OnSettingChanged();
-        if (repoll && Enabled && ShowStatusBar)
+        if (repoll && IsAnyDesktopBarActive && ShowStatusBar)
         {
             _ = PollTelemetryAsync();
         }
@@ -661,6 +971,7 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
     {
         var d = _catalog.Settings.Dock ?? new DockSettings();
         d.Enabled = Enabled;
+        d.StatusBarOnly = StatusBarOnly;
         d.AutoHide = AutoHide;
         d.AutoHideRevealDelayMs = AutoHideRevealDelayMs;
         d.AlwaysOnTop = AlwaysOnTop;
@@ -694,6 +1005,7 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
         d.ShowRamMonitor = ShowRamMonitor;
         d.ShowStorageMonitor = ShowStorageMonitor;
         d.ShowNetMonitor = ShowNetMonitor;
+        d.ShowSystemTrayButton = ShowSystemTrayButton;
         d.ShowWifiStatus = ShowWifiStatus;
         d.ShowBluetoothStatus = ShowBluetoothStatus;
         d.ShowSoundStatus = ShowSoundStatus;
@@ -711,7 +1023,7 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
 
     private void SyncTimersWithEnabledState()
     {
-        if (Enabled)
+        if (IsAnyDesktopBarActive)
         {
             UpdateClockText();
             if (!_clockTimer.IsEnabled) _clockTimer.Start();
@@ -740,7 +1052,7 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
 
     private async Task PollTelemetryAsync()
     {
-        if (_disposed || !Enabled || _isPollingTelemetry) return;
+        if (_disposed || !IsAnyDesktopBarActive || _isPollingTelemetry) return;
         _isPollingTelemetry = true;
 
         try
@@ -753,7 +1065,7 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
             var incAud = ShowStatusBar && ShowSoundStatus;
             var incWifi = ShowStatusBar && ShowWifiStatus;
             var incBt = ShowStatusBar && ShowBluetoothStatus;
-            var incRunning = ShowRunningIndicator && DockApps.Count > 0;
+            var incRunning = ShowDockWindow && ShowRunningIndicator && DockApps.Count > 0;
 
             var result = await Task.Run(() =>
             {
@@ -987,8 +1299,14 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
 
     private void NotifyStatusBarPlacementProperties()
     {
+        OnPropertyChanged(nameof(ShowDockWindow));
+        OnPropertyChanged(nameof(IsAnyDesktopBarActive));
         OnPropertyChanged(nameof(ShowAttachedStatusBar));
         OnPropertyChanged(nameof(ShowTopScreenStatusBar));
+        OnPropertyChanged(nameof(CanChangeStatusBarPosition));
+        OnPropertyChanged(nameof(StatusBarPositionHint));
+        OnPropertyChanged(nameof(TopBarSwitchModeMenuHeader));
+        OnPropertyChanged(nameof(HideTopBarMenuHeader));
         OnPropertyChanged(nameof(StatusBarFlyoutPlacement));
     }
 
@@ -1021,12 +1339,16 @@ public sealed partial class DockViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(HasSystemMonitorSection));
         OnPropertyChanged(nameof(HasDateTimeSection));
         OnPropertyChanged(nameof(HasQuickSettingsSection));
+        OnPropertyChanged(nameof(HasTrayOrQuickSettingsSection));
         OnPropertyChanged(nameof(HasQuickActionsSection));
         OnPropertyChanged(nameof(HasPowerSection));
         OnPropertyChanged(nameof(ShowDividerAfterMonitor));
         OnPropertyChanged(nameof(ShowDividerAfterDateTime));
+        OnPropertyChanged(nameof(ShowDividerAfterSystemTray));
         OnPropertyChanged(nameof(ShowDividerAfterQuickSettings));
         OnPropertyChanged(nameof(ShowDividerAfterQuickActions));
+        OnPropertyChanged(nameof(AutoHideMenuHeader));
+        OnPropertyChanged(nameof(HideTaskbarMenuHeader));
     }
 
     private void SyncWorkspaceLayout()

@@ -10,15 +10,54 @@
         ShowInTaskbar="False"
         WindowDecorations="None"
         TransparencyLevelHint="Transparent"
+        DragDrop.AllowDrop="True"
         Background="Transparent">
 
   <!-- Kapsul tunggal macOS-style Dock dengan Thin Status Bar opsional menempel di bagian atas -->
   <Border x:Name="DockShellBorder"
+          Classes="dock-shell"
+          Classes.drag-over="{Binding IsExternalFileDragOver}"
           Background="{Binding DockSurfaceBrush}"
           BorderBrush="{StaticResource BorderMainBrush}"
           BorderThickness="1"
           CornerRadius="{Binding DockCornerRadius}"
           ClipToBounds="True">
+    <Border.ContextMenu>
+      <ContextMenu Opened="OnDockContextMenuOpened" Closed="OnDockContextMenuClosed">
+        <MenuItem Header="Open Launchpad" Command="{Binding OpenMiniFromDockCommand}">
+          <MenuItem.Icon>
+            <ctrl:SvgIcon IconName="launchpad" Width="13" Height="13" Foreground="{StaticResource AccentPurpleBrush}" />
+          </MenuItem.Icon>
+        </MenuItem>
+        <MenuItem Header="Open Full AppDock" Command="{Binding OpenFullFromDockCommand}">
+          <MenuItem.Icon>
+            <ctrl:SvgIcon IconName="external-link" Width="13" Height="13" Foreground="{StaticResource AccentBlueBrush}" />
+          </MenuItem.Icon>
+        </MenuItem>
+        <Separator />
+        <MenuItem Header="Dock Settings..." Command="{Binding OpenDockSettingsPageCommand}">
+          <MenuItem.Icon>
+            <ctrl:SvgIcon IconName="dock" Width="13" Height="13" Foreground="{StaticResource AccentBlueBrush}" />
+          </MenuItem.Icon>
+        </MenuItem>
+        <MenuItem Header="Launchpad Settings..." Command="{Binding OpenLaunchpadSettingsPageCommand}">
+          <MenuItem.Icon>
+            <ctrl:SvgIcon IconName="sliders" Width="13" Height="13" Foreground="{StaticResource AccentPurpleBrush}" />
+          </MenuItem.Icon>
+        </MenuItem>
+        <Separator />
+        <MenuItem Header="{Binding AutoHideMenuHeader}" Command="{Binding ToggleAutoHideCommand}">
+          <MenuItem.Icon>
+            <ctrl:SvgIcon IconName="eye-off" Width="13" Height="13" Foreground="{StaticResource TextSecondaryBrush}" />
+          </MenuItem.Icon>
+        </MenuItem>
+        <MenuItem Header="{Binding HideTaskbarMenuHeader}" Command="{Binding ToggleHideWindowsTaskbarCommand}">
+          <MenuItem.Icon>
+            <ctrl:SvgIcon IconName="windows" Width="13" Height="13" Foreground="{StaticResource AccentYellowBrush}" />
+          </MenuItem.Icon>
+        </MenuItem>
+      </ContextMenu>
+    </Border.ContextMenu>
     <Grid RowDefinitions="Auto,Auto">
 
       <!-- ==================== ROW 0: ATTACHED THIN STATUS BAR (TERSEMBUNYI JIKA MODE TOP OF SCREEN) ==================== -->
@@ -156,7 +195,29 @@
                   Margin="2,0"
                   IsVisible="{Binding ShowDividerAfterDateTime}" />
 
-          <!-- GRUP 3: SYSTEM QUICK SETTINGS (WI-FI, BLUETOOTH, SOUND, BATTERY) -->
+          <!-- GRUP 3A: WINDOWS SYSTEM TRAY OVERFLOW (^) + GARIS PEMISAH DEKAT WI-FI -->
+          <StackPanel Orientation="Horizontal"
+                      Spacing="4"
+                      VerticalAlignment="Center"
+                      IsVisible="{Binding ShowSystemTrayButton}">
+            <Button Classes="dock-status-btn"
+                    ToolTip.Tip="Show Hidden Icons (Windows System Tray)"
+                    Command="{Binding OpenWindowsSystemTrayCommand}">
+              <ctrl:SvgIcon IconName="arrow-up"
+                            Width="{Binding StatusBarIconSize}"
+                            Height="{Binding StatusBarIconSize}"
+                            Foreground="{StaticResource TextSecondaryBrush}" />
+            </Button>
+          </StackPanel>
+
+          <Border Width="1"
+                  Height="{Binding DividerHeight}"
+                  Background="{StaticResource BorderMainBrush}"
+                  VerticalAlignment="Center"
+                  Margin="2,0"
+                  IsVisible="{Binding ShowDividerAfterSystemTray}" />
+
+          <!-- GRUP 3B: SYSTEM QUICK SETTINGS (WI-FI, BLUETOOTH, SOUND, BATTERY) -->
           <StackPanel Orientation="Horizontal"
                       Spacing="4"
                       VerticalAlignment="Center"
@@ -466,54 +527,122 @@
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                   <DataTemplate>
-                    <Button Classes="dock-app-tile"
-                            Classes.hover-zoom="{Binding $parent[Window].DataContext.HoverZoomEffect}"
-                            MinWidth="{Binding $parent[Window].DataContext.DockTileMinWidth}"
-                            Margin="{Binding $parent[Window].DataContext.DockTileItemMargin}"
-                            ClipToBounds="False"
-                            PointerEntered="OnDockAppTilePointerEntered"
-                            PointerExited="OnDockAppTilePointerExited"
-                            Click="OnDockAppTileClicked"
-                            Command="{Binding $parent[Window].DataContext.LaunchDockAppCommand}"
-                            CommandParameter="{Binding}">
-                      <StackPanel Spacing="4" HorizontalAlignment="Center" VerticalAlignment="Center">
-
-                        <!-- Ikon Aplikasi -->
-                        <Grid Width="{Binding $parent[Window].DataContext.IconSize}"
+                    <Grid ColumnDefinitions="Auto,Auto,Auto" ClipToBounds="False">
+                      <!-- Garis indikator sisip kiri saat Drag & Drop -->
+                      <Border Grid.Column="0"
+                              Width="3"
                               Height="{Binding $parent[Window].DataContext.IconSize}"
-                              HorizontalAlignment="Center">
-                          <Image Source="{Binding IconBitmap}"
-                                 Width="{Binding $parent[Window].DataContext.IconSize}"
-                                 Height="{Binding $parent[Window].DataContext.IconSize}"
-                                 Stretch="Uniform"
-                                 IsVisible="{Binding HasIcon}" />
-                          <ctrl:SvgIcon IconName="{Binding FallbackIconName}"
-                                        Width="{Binding $parent[Window].DataContext.FallbackIconSize}"
-                                        Height="{Binding $parent[Window].DataContext.FallbackIconSize}"
-                                        IsVisible="{Binding ShowFallbackIcon}"
-                                        Foreground="{StaticResource AccentBlueBrush}" />
-                        </Grid>
+                              CornerRadius="2"
+                              Margin="0,0,3,0"
+                              VerticalAlignment="Center"
+                              Background="{StaticResource AccentBlueBrush}"
+                              IsVisible="{Binding ShowDropIndicatorLeft}" />
 
-                        <!-- Label Opsional di Bawah Ikon -->
-                        <TextBlock Text="{Binding Name}"
-                                   IsVisible="{Binding $parent[Window].DataContext.ShowAppLabels}"
-                                   FontSize="{Binding $parent[Window].DataContext.DockLabelFontSize}"
-                                   Foreground="{StaticResource TextPrimaryBrush}"
-                                   MaxWidth="{Binding $parent[Window].DataContext.DockTileTextMaxWidth}"
-                                   TextAlignment="Center"
-                                   TextTrimming="CharacterEllipsis"
-                                   HorizontalAlignment="Center" />
+                      <Button Grid.Column="1"
+                              Classes="dock-app-tile"
+                              Classes.hover-zoom="{Binding $parent[Window].DataContext.HoverZoomEffect}"
+                              Classes.dragging="{Binding IsDraggingInDock}"
+                              MinWidth="{Binding $parent[Window].DataContext.DockTileMinWidth}"
+                              Margin="{Binding $parent[Window].DataContext.DockTileItemMargin}"
+                              ClipToBounds="False"
+                              PointerEntered="OnDockAppTilePointerEntered"
+                              PointerExited="OnDockAppTilePointerExited"
+                              Click="OnDockAppTileClicked">
+                        <Button.ContextMenu>
+                          <ContextMenu Opened="OnDockContextMenuOpened" Closed="OnDockContextMenuClosed">
+                            <MenuItem Header="Launch Application" Click="OnAppMenuLaunchClick">
+                              <MenuItem.Icon>
+                                <ctrl:SvgIcon IconName="play" Width="13" Height="13" Foreground="{StaticResource AccentGreenBrush}" />
+                              </MenuItem.Icon>
+                            </MenuItem>
+                            <MenuItem Header="Run as Administrator" Click="OnAppMenuRunAsAdminClick">
+                              <MenuItem.Icon>
+                                <ctrl:SvgIcon IconName="shield" Width="13" Height="13" Foreground="{StaticResource AccentYellowBrush}" />
+                              </MenuItem.Icon>
+                            </MenuItem>
+                            <MenuItem Header="Open Containing Folder" Click="OnAppMenuOpenFolderClick">
+                              <MenuItem.Icon>
+                                <ctrl:SvgIcon IconName="folder-open" Width="13" Height="13" Foreground="{StaticResource AccentBlueBrush}" />
+                              </MenuItem.Icon>
+                            </MenuItem>
+                            <Separator />
+                            <MenuItem Header="Close Running Window(s)" IsVisible="{Binding IsRunning}" Click="OnAppMenuCloseWindowsClick">
+                              <MenuItem.Icon>
+                                <ctrl:SvgIcon IconName="x" Width="13" Height="13" Foreground="{StaticResource AccentRedBrush}" />
+                              </MenuItem.Icon>
+                            </MenuItem>
+                            <MenuItem Header="{Binding PinMenuHeader}" Click="OnAppMenuTogglePinClick">
+                              <MenuItem.Icon>
+                                <ctrl:SvgIcon IconName="pin" Width="13" Height="13" Foreground="{StaticResource AccentYellowBrush}" />
+                              </MenuItem.Icon>
+                            </MenuItem>
+                            <MenuItem Header="Edit Application..." Click="OnAppMenuEditClick">
+                              <MenuItem.Icon>
+                                <ctrl:SvgIcon IconName="edit" Width="13" Height="13" Foreground="{StaticResource TextSecondaryBrush}" />
+                              </MenuItem.Icon>
+                            </MenuItem>
+                            <MenuItem Header="Remove from AppDock" Foreground="{StaticResource AccentRedBrush}" Click="OnAppMenuRemoveClick">
+                              <MenuItem.Icon>
+                                <ctrl:SvgIcon IconName="trash" Width="13" Height="13" Foreground="{StaticResource AccentRedBrush}" />
+                              </MenuItem.Icon>
+                            </MenuItem>
+                            <Separator />
+                            <MenuItem Header="Dock Settings..." Click="OnAppMenuDockSettingsClick">
+                              <MenuItem.Icon>
+                                <ctrl:SvgIcon IconName="dock" Width="13" Height="13" Foreground="{StaticResource AccentBlueBrush}" />
+                              </MenuItem.Icon>
+                            </MenuItem>
+                          </ContextMenu>
+                        </Button.ContextMenu>
+                        <StackPanel Spacing="4" HorizontalAlignment="Center" VerticalAlignment="Center">
 
-                        <!-- Titik Indikator Aplikasi Sedang Berjalan -->
-                        <Border Width="4"
-                                Height="4"
-                                CornerRadius="2"
-                                HorizontalAlignment="Center"
-                                Background="{StaticResource AccentBlueBrush}"
-                                IsVisible="{Binding IsRunning}" />
+                          <!-- Ikon Aplikasi -->
+                          <Grid Width="{Binding $parent[Window].DataContext.IconSize}"
+                                Height="{Binding $parent[Window].DataContext.IconSize}"
+                                HorizontalAlignment="Center">
+                            <Image Source="{Binding IconBitmap}"
+                                   Width="{Binding $parent[Window].DataContext.IconSize}"
+                                   Height="{Binding $parent[Window].DataContext.IconSize}"
+                                   Stretch="Uniform"
+                                   IsVisible="{Binding HasIcon}" />
+                            <ctrl:SvgIcon IconName="{Binding FallbackIconName}"
+                                          Width="{Binding $parent[Window].DataContext.FallbackIconSize}"
+                                          Height="{Binding $parent[Window].DataContext.FallbackIconSize}"
+                                          IsVisible="{Binding ShowFallbackIcon}"
+                                          Foreground="{StaticResource AccentBlueBrush}" />
+                          </Grid>
 
-                      </StackPanel>
-                    </Button>
+                          <!-- Label Opsional di Bawah Ikon -->
+                          <TextBlock Text="{Binding Name}"
+                                     IsVisible="{Binding $parent[Window].DataContext.ShowAppLabels}"
+                                     FontSize="{Binding $parent[Window].DataContext.DockLabelFontSize}"
+                                     Foreground="{StaticResource TextPrimaryBrush}"
+                                     MaxWidth="{Binding $parent[Window].DataContext.DockTileTextMaxWidth}"
+                                     TextAlignment="Center"
+                                     TextTrimming="CharacterEllipsis"
+                                     HorizontalAlignment="Center" />
+
+                          <!-- Titik Indikator Aplikasi Sedang Berjalan -->
+                          <Border Width="4"
+                                  Height="4"
+                                  CornerRadius="2"
+                                  HorizontalAlignment="Center"
+                                  Background="{StaticResource AccentBlueBrush}"
+                                  IsVisible="{Binding IsRunning}" />
+
+                        </StackPanel>
+                      </Button>
+
+                      <!-- Garis indikator sisip kanan saat Drag & Drop -->
+                      <Border Grid.Column="2"
+                              Width="3"
+                              Height="{Binding $parent[Window].DataContext.IconSize}"
+                              CornerRadius="2"
+                              Margin="3,0,0,0"
+                              VerticalAlignment="Center"
+                              Background="{StaticResource AccentBlueBrush}"
+                              IsVisible="{Binding ShowDropIndicatorRight}" />
+                    </Grid>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>

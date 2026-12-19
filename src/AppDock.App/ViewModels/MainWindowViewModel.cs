@@ -214,8 +214,43 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             statusService,
             taskbarService,
             entry => ExecuteLaunch(entry, forceAdmin: false, fromMiniLauncher: true),
+            entry => ExecuteLaunch(entry, forceAdmin: true, fromMiniLauncher: true),
+            entry => _launcher.OpenContainingFolder(entry),
+            entry =>
+            {
+                OpenFullFromMiniRequested?.Invoke();
+                OpenEditAppModal(new AppCardViewModel(entry, _iconService.LoadAppIcon(entry)));
+            },
+            entry =>
+            {
+                entry.IsPinned = !entry.IsPinned;
+                _catalog.SaveAll();
+                RefreshUiCollections();
+                ShowToast(
+                    entry.IsPinned ? "Pinned to Dock" : "Unpinned",
+                    entry.IsPinned ? $"Pinned '{entry.Name}' to Dock." : $"Unpinned '{entry.Name}' from Dock.",
+                    AppLogLevel.Info);
+            },
+            entry =>
+            {
+                _catalog.RemoveApp(entry.Id);
+                RefreshUiCollections();
+                _log.Info("Catalog", $"Removed '{entry.Name}' from Dock context menu.");
+                ShowToast("Removed", $"'{entry.Name}' removed from AppDock.", AppLogLevel.Info);
+            },
             () => ToggleMiniLauncherRequested?.Invoke(),
             () => OpenFullFromMiniRequested?.Invoke(),
+            () =>
+            {
+                OpenFullFromMiniRequested?.Invoke();
+                SelectDockPage();
+            },
+            () =>
+            {
+                OpenFullFromMiniRequested?.Invoke();
+                SelectLaunchpadPage();
+            },
+            RefreshUiCollections,
             ShowToast);
 
         InstalledApps = new InstalledAppsViewModel(

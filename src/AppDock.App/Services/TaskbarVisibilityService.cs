@@ -25,7 +25,10 @@ public sealed class TaskbarVisibilityService : IDisposable
     private readonly object _gate = new();
     private Timer? _keepHiddenTimer;
     private Timer? _refreshDebounceTimer;
+    private Timer? _trayRevealWatchTimer;
     private bool _hiddenByAppDock;
+    private bool _temporaryTrayRevealActive;
+    private long _temporaryTrayRevealStartedTick;
     private bool _hasSavedTaskbarState;
     private int _originalTaskbarState;
     private bool _disposed;
@@ -96,8 +99,106 @@ public sealed class TaskbarVisibilityService : IDisposable
         }
     }
 
+    // Membuka sementara Shell_TrayWnd tanpa mengubah state ABS_AUTOHIDE agar Windows System Tray Overflow (^) bisa tampil
+    // saat opsi Hide Windows Taskbar aktif, lalu otomatis disembunyikan kembali begitu popup overflow ditutup
+    public void BeginTemporaryTrayReveal()
+    {
+        lock (_gate)
+        {
+            if (_disposed || !_hiddenByAppDock) return;
+
+            _temporaryTrayRevealActive = true;
+            _temporaryTrayRevealStartedTick = Environment.TickCount64;
+            StopKeepHiddenGuard();
+
+            try
+            {
+                var primary = FindWindow("Shell_TrayWnd", null);
+                if (primary != IntPtr.Zero)
+                {
+                    ShowWindow(primary, SwShow);
+                }
+            }
+            catch { }
+
+            _trayRevealWatchTimer ??= new Timer(OnTrayRevealWatchTick, null, Timeout.Infinite, Timeout.Infinite);
+            _trayRevealWatchTimer.Change(900, 260);
+        }
+    }
+
+    public void EndTemporaryTrayReveal()
+    {
+        lock (_gate)
+        {
+            if (!_temporaryTrayRevealActive) return;
+            _temporaryTrayRevealActive = false;
+            _trayRevealWatchTimer?.Change(Timeout.Infinite, Timeout.Infinite);
+
+            if (!_disposed && _hiddenByAppDock)
+            {
+                SetAllTaskbarsVisibility(show: false);
+                StartKeepHiddenGuard();
+            }
+        }
+    }
+
+    private void OnTrayRevealWatchTick(object? state)
+    {
+        lock (_gate)
+        {
+            if (_disposed || !_hiddenByAppDock || !_temporaryTrayRevealActive)
+            {
+                _trayRevealWatchTimer?.Change(Timeout.Infinite, Timeout.Infinite);
+                return;
+            }
+
+            var elapsed = Environment.TickCount64 - _temporaryTrayRevealStartedTick;
+            var overflowOpen = IsTrayOverflowVisible();
+
+            // Jaga tetap tampil selama popup overflow terbuka (maks. 30 detik sebagai pengaman)
+            if (overflowOpen && elapsed < 30_000)
+            {
+                return;
+            }
+
+            // Cek apakah fokus masih di popup tray/context menu milik shell atau aplikasi tray
+            if (elapsed < 1800)
+            {
+                return;
+            }
+
+            _temporaryTrayRevealActive = false;
+            _trayRevealWatchTimer?.Change(Timeout.Infinite, Timeout.Infinite);
+            SetAllTaskbarsVisibility(show: false);
+            StartKeepHiddenGuard();
+        }
+    }
+
+    public static bool IsTrayOverflowVisible()
+    {
+        try
+        {
+            var win11 = FindWindow("TopLevelWindowForOverflowXamlIsland", null);
+            if (win11 != IntPtr.Zero && IsWindowVisible(win11))
+            {
+                return true;
+            }
+
+            var win10 = FindWindow("NotifyIconOverflowWindow", null);
+            if (win10 != IntPtr.Zero && IsWindowVisible(win10))
+            {
+                return true;
+            }
+        }
+        catch { }
+
+        return false;
+    }
+
     private void RestoreTaskbarCore(bool forceAlwaysVisibleIfUnsaved)
     {
+        _temporaryTrayRevealActive = false;
+        _trayRevealWatchTimer?.Change(Timeout.Infinite, Timeout.Infinite);
         StopKeepHiddenGuard();
 
         var targetState = _hasSavedTaskbarState
@@ -131,7 +232,7 @@ public sealed class TaskbarVisibilityService : IDisposable
     {
         lock (_gate)
         {
-            if (_disposed || !_hiddenByAppDock) return;
+            if (_disposed || !_hiddenByAppDock || _temporaryTrayRevealActive) return;
 
             try
             {
@@ -322,6 +423,8 @@ public sealed class TaskbarVisibilityService : IDisposable
             _keepHiddenTimer = null;
             _refreshDebounceTimer?.Dispose();
             _refreshDebounceTimer = null;
+            _trayRevealWatchTimer?.Dispose();
+            _trayRevealWatchTimer = null;
 
             if (_hiddenByAppDock || _hasSavedTaskbarState)
             {
