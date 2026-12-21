@@ -480,4 +480,158 @@ public sealed class FolderScannerAndCatalogTests : IDisposable
         Assert.True(reloaded.Dock.ShowStatusBar);
         Assert.Equal(DockStatusBarPosition.TopOfScreen, reloaded.Dock.StatusBarPosition);
     }
+
+    [Fact]
+    public async Task UpdateService_RequiresChecksumAsset_ForCanSelfUpdate_AndDownload()
+    {
+        var baseUrl = $"{Uri.UriSchemeHttps}://releases.invalid";
+        var missingChecksum = new AppUpdateCheckResult
+        {
+            Success = true,
+            UpdateAvailable = true,
+            LatestVersion = "2.0.0",
+            ExeDownloadUrl = $"{baseUrl}/AppDock.exe",
+            ChecksumDownloadUrl = string.Empty
+        };
+
+        Assert.False(missingChecksum.CanSelfUpdate);
+
+        var service = new GitHubUpdateService();
+        var updatesDir = Path.Combine(_tempRoot, "UpdatesTest");
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.DownloadAndVerifyUpdateAsync(missingChecksum, updatesDir));
+
+        missingChecksum.ChecksumDownloadUrl = $"{baseUrl}/AppDock.exe.sha256";
+        Assert.True(missingChecksum.CanSelfUpdate);
+    }
+
+    [Fact]
+    public void Catalog_LnkShortcutTargetChange_UpdatesExistingEntryWithoutDuplicate()
+    {
+        var appRoot = Path.Combine(_tempRoot, "LnkDedupTest");
+        var toolsDir = Path.Combine(appRoot, "Shortcuts");
+        Directory.CreateDirectory(toolsDir);
+        var lnkPath = Path.Combine(toolsDir, "MyTool.lnk");
+        var exeV1 = Path.Combine(appRoot, "v1", "MyTool.exe");
+        var exeV2 = Path.Combine(appRoot, "v2", "MyTool.exe");
+        Directory.CreateDirectory(Path.GetDirectoryName(exeV1)!);
+        Directory.CreateDirectory(Path.GetDirectoryName(exeV2)!);
+        File.WriteAllText(lnkPath, "lnk");
+        File.WriteAllText(exeV1, "v1");
+        File.WriteAllText(exeV2, "v2");
+
+        var storage = new PortableStorageService(appRoot);
+        var log = new LogService(storage.LogsDir);
+        var resolver = new ShortcutResolverService();
+        var scanner = new FolderScannerService(resolver);
+        var catalog = new AppCatalogService(storage, resolver, scanner, log);
+        catalog.LoadAll();
+
+        var source = new ScanSource { Name = "Shortcuts", FolderPath = toolsDir, Mode = ScanSourceMode.BatchFolder };
+        catalog.AddOrUpdateSource(source);
+
+        var candV1 = new ScanCandidate
+        {
+            DisplayName = "MyTool",
+            FullPath = lnkPath,
+            TargetPath = exeV1,
+            TargetKind = LaunchTargetKind.Shortcut,
+            SuggestedCategory = "Tools",
+            IsSelected = true
+        };
+        catalog.ApplyCandidates(source, [candV1], markUnseenMissing: true);
+        var first = Assert.Single(catalog.Apps);
+        var originalId = first.Id;
+
+        var candV2 = new ScanCandidate
+        {
+            DisplayName = "MyTool",
+            FullPath = lnkPath,
+            TargetPath = exeV2,
+            TargetKind = LaunchTargetKind.Shortcut,
+            SuggestedCategory = "Tools",
+            IsSelected = true
+        };
+        var summary = catalog.ApplyCandidates(source, [candV2], markUnseenMissing: true);
+
+        Assert.Equal(0, summary.Added);
+        Assert.Equal(1, summary.Updated);
+        var updated = Assert.Single(catalog.Apps);
+        Assert.Equal(originalId, updated.Id);
+        Assert.Equal(Path.GetFullPath(exeV2), storage.ResolveRuntimePath(updated.TargetPath));
+        Assert.False(updated.IsMissing);
+    }
+
+    [Fact]
+    public void PortableStorage_CorruptJson_CreatesBackup_NotifiesAndBlocksEmptyOverwrite()
+    {
+        var appRoot = Path.Combine(_tempRoot, "CorruptJsonTest");
+        var storage = new PortableStorageService(appRoot);
+        const string corruptContent = "{ invalid json !!!";
+        File.WriteAllText(storage.AppsFilePath, corruptContent);
+
+        string? notifiedFile = null;
+        string? notifiedBackup = null;
+        storage.CorruptFileDetected += (file, backup, _) =>
+        {
+            notifiedFile = file;
+            notifiedBackup = backup;
+        };
+
+        var loaded = storage.LoadApps();
+
+        Assert.Empty(loaded);
+        Assert.True(storage.HasCorruptDataFiles);
+        Assert.Equal(storage.AppsFilePath, notifiedFile);
+        Assert.False(string.IsNullOrWhiteSpace(notifiedBackup));
+        Assert.True(File.Exists(notifiedBackup));
+        Assert.Equal(corruptContent, File.ReadAllText(notifiedBackup!));
+
+        // Autosave koleksi kosong tidak boleh menimpa file korup
+        storage.SaveApps([]);
+        Assert.Equal(corruptContent, File.ReadAllText(storage.AppsFilePath));
+
+        // Menyimpan data valid baru diperbolehkan dan menghapus flag korup
+        storage.SaveApps([new AppEntry { Name = "Valid", TargetPath = Path.Combine(appRoot, "Valid.exe") }]);
+        Assert.False(storage.HasCorruptDataFiles);
+        Assert.Single(storage.LoadApps());
+    }
+
+    [Fact]
+    public void SourceWatcher_TriggersOnInPlaceFileChange()
+    {
+        var appRoot = Path.Combine(_tempRoot, "WatcherChangedTest");
+        var watchDir = Path.Combine(appRoot, "Watched");
+        Directory.CreateDirectory(watchDir);
+        var batFile = Path.Combine(watchDir, "tool.bat");
+        File.WriteAllText(batFile, "@echo v1");
+
+        var storage = new PortableStorageService(appRoot);
+        var log = new LogService(storage.LogsDir);
+        using var watcher = new SourceWatcherService(storage, log);
+        using var signaled = new ManualResetEventSlim(false);
+        string? changedSourceId = null;
+
+        watcher.SourceChanged += id =>
+        {
+            changedSourceId = id;
+            signaled.Set();
+        };
+
+        var source = new ScanSource
+        {
+            Name = "Watched",
+            FolderPath = watchDir,
+            Mode = ScanSourceMode.BatchFolder,
+            AutoWatch = true,
+            Enabled = true
+        };
+        watcher.SyncWatchers([source]);
+
+        // Ubah file in-place (memicu event Changed / LastWrite)
+        File.WriteAllText(batFile, "@echo v2");
+
+        Assert.True(signaled.Wait(TimeSpan.FromSeconds(4)));
+        Assert.Equal(source.Id, changedSourceId);
+    }
 }

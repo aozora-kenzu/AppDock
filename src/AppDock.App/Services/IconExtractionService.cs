@@ -18,9 +18,11 @@ public sealed class IconExtractionService
     private const uint SHGFI_USEFILEATTRIBUTES = 0x000000010;
     private const uint FILE_ATTRIBUTE_NORMAL = 0x00000080;
 
+    private sealed record EntryIconCacheItem(string SourceSignature, Avalonia.Media.Imaging.Bitmap? Bitmap);
+
     private readonly PortableStorageService _storage;
     private readonly ConcurrentDictionary<string, Avalonia.Media.Imaging.Bitmap?> _memoryCache = new(StringComparer.OrdinalIgnoreCase);
-    private readonly ConcurrentDictionary<string, Avalonia.Media.Imaging.Bitmap?> _entryIconCache = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, EntryIconCacheItem> _entryIconCache = new(StringComparer.OrdinalIgnoreCase);
 
     public IconExtractionService(PortableStorageService storage)
     {
@@ -29,23 +31,28 @@ public sealed class IconExtractionService
 
     public Avalonia.Media.Imaging.Bitmap? LoadAppIcon(AppEntry entry)
     {
-        // Fast-path O(1) di RAM: hindari File.Exists / GetLastWriteTimeUtc / SHA-256 pada setiap ketikan pencarian
-        if (!string.IsNullOrWhiteSpace(entry.Id) && _entryIconCache.TryGetValue(entry.Id, out var fastBitmap))
+        var sourceSignature = BuildEntrySourceSignature(entry);
+
+        // Fast-path O(1) di RAM: hindari File.Exists / GetLastWriteTimeUtc / SHA-256 pada setiap ketikan pencarian,
+        // tetapi otomatis invalidasi bila CustomIconPath, TargetPath, atau OriginPath berubah
+        if (!string.IsNullOrWhiteSpace(entry.Id) &&
+            _entryIconCache.TryGetValue(entry.Id, out var fastEntry) &&
+            string.Equals(fastEntry.SourceSignature, sourceSignature, StringComparison.OrdinalIgnoreCase))
         {
-            return fastBitmap;
+            return fastEntry.Bitmap;
         }
 
         var iconSource = ResolveIconSourcePath(entry);
         if (string.IsNullOrWhiteSpace(iconSource))
         {
-            if (!string.IsNullOrWhiteSpace(entry.Id)) _entryIconCache[entry.Id] = null;
+            if (!string.IsNullOrWhiteSpace(entry.Id)) _entryIconCache[entry.Id] = new EntryIconCacheItem(sourceSignature, null);
             return null;
         }
 
         var cacheKey = ComputeCacheFileName(iconSource);
         if (_memoryCache.TryGetValue(cacheKey, out var cachedBitmap))
         {
-            if (!string.IsNullOrWhiteSpace(entry.Id)) _entryIconCache[entry.Id] = cachedBitmap;
+            if (!string.IsNullOrWhiteSpace(entry.Id)) _entryIconCache[entry.Id] = new EntryIconCacheItem(sourceSignature, cachedBitmap);
             return cachedBitmap;
         }
 
@@ -60,12 +67,23 @@ public sealed class IconExtractionService
             entry.CachedIconFile = cacheKey;
             var bmp = LoadBitmapSafe(cachePath);
             _memoryCache[cacheKey] = bmp;
-            if (!string.IsNullOrWhiteSpace(entry.Id)) _entryIconCache[entry.Id] = bmp;
+            if (!string.IsNullOrWhiteSpace(entry.Id)) _entryIconCache[entry.Id] = new EntryIconCacheItem(sourceSignature, bmp);
             return bmp;
         }
 
-        if (!string.IsNullOrWhiteSpace(entry.Id)) _entryIconCache[entry.Id] = null;
+        if (!string.IsNullOrWhiteSpace(entry.Id)) _entryIconCache[entry.Id] = new EntryIconCacheItem(sourceSignature, null);
         return null;
+    }
+
+    // Kosongkan fast-path per entri (mis. setelah rescan/watcher) agar perubahan timestamp exe/ikon terdeteksi ulang lewat ComputeCacheFileName
+    public void ClearEntryFastCache()
+    {
+        _entryIconCache.Clear();
+    }
+
+    private static string BuildEntrySourceSignature(AppEntry entry)
+    {
+        return $"{entry.CustomIconPath?.Trim()}|{entry.TargetPath?.Trim()}|{entry.OriginPath?.Trim()}";
     }
 
     // Memuat ikon preview untuk daftar Windows Installed Apps (termasuk shell:AppsFolder\...) menggunakan cache bersama

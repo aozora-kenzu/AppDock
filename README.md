@@ -2,7 +2,7 @@
 
 <img src="src/AppDock.App/Assets/appicon.png" alt="AppDock Logo" width="96" height="96" />
 
-<h1>AppDock v1 (v1.0.1)</h1>
+<h1>AppDock v1 (v1.0.2)</h1>
 
 <p><strong>Universal Portable Windows Application Launcher with Drag &amp; Drop, Batch/Single Auto-Scan, System Tray &amp; Global Hotkey</strong><br />
 Built with <strong>.NET 10</strong> + <strong>Avalonia UI 12</strong> &middot; 100% Portable Single-File &middot; Styled with Zed.dev Layout, GitHub Dark Palette &amp; Ioskeley Mono</p>
@@ -92,7 +92,7 @@ Add apps effortlessly via **Universal Drag & Drop** (`.exe`, `.lnk`, `.bat`, `.c
 
 ## Portable Setup & Directory Layout
 
-Download either the standalone `AppDock.exe` or the portable `AppDock-v1.0.1-win-x64-portable.zip` archive from the [Releases](https://github.com/aozora-kenzu/AppDock/releases) page (verify integrity via `.sha256`) and place `AppDock.exe` in any writable folder (e.g., `D:\Tools\AppDock\`).
+Download either the standalone `AppDock.exe` or the portable `AppDock-v1.0.2-win-x64-portable.zip` archive from the [Releases](https://github.com/aozora-kenzu/AppDock/releases) page (verify integrity via `.sha256`) and place `AppDock.exe` in any writable folder (e.g., `D:\Tools\AppDock\`).
 
 All catalogs, scan sources, icon caches, settings, window state, and logs stay strictly inside `data/` next to `AppDock.exe` — zero installer, zero Registry, zero `%AppData%`:
 

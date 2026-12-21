@@ -240,11 +240,15 @@ public sealed class InstalledAppsScannerService
     private static List<InstalledWindowsApp> EnumerateShellAppsFolderSafe()
     {
         var list = new List<InstalledWindowsApp>();
+        var sync = new object();
+        using var cts = new CancellationTokenSource();
+        var token = cts.Token;
+
         var thread = new Thread(() =>
         {
             try
             {
-                EnumerateShellAppsFolderCore(list);
+                EnumerateShellAppsFolderCore(list, sync, token);
             }
             catch
             {
@@ -255,11 +259,24 @@ public sealed class InstalledAppsScannerService
         thread.IsBackground = true;
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
-        thread.Join(TimeSpan.FromSeconds(5));
-        return list;
+
+        if (!thread.Join(TimeSpan.FromSeconds(5)))
+        {
+            cts.Cancel();
+            thread.Join(TimeSpan.FromMilliseconds(250));
+        }
+
+        // Kembalikan salinan snapshot terisolasi agar tidak pernah race dengan thread STA
+        lock (sync)
+        {
+            return new List<InstalledWindowsApp>(list);
+        }
     }
 
-    private static void EnumerateShellAppsFolderCore(List<InstalledWindowsApp> output)
+    private static void EnumerateShellAppsFolderCore(
+        List<InstalledWindowsApp> output,
+        object sync,
+        CancellationToken cancellationToken)
     {
         var folderIdApps = new Guid("1E87508D-89C2-42F0-8A7E-645A0F50CA58");
         var iidShellItem = new Guid("43826D1E-E718-42EE-BC55-A1E261C37BFE");
@@ -290,7 +307,7 @@ public sealed class InstalledAppsScannerService
             var fetched = 0u;
             var batch = new IShellItem[1];
 
-            while (enumerator.Next(1, batch, out fetched) == 0 && fetched == 1)
+            while (!cancellationToken.IsCancellationRequested && enumerator.Next(1, batch, out fetched) == 0 && fetched == 1)
             {
                 var item = batch[0];
                 try
@@ -320,7 +337,7 @@ public sealed class InstalledAppsScannerService
                         // Fokuskan shell:AppsFolder untuk aplikasi Store / UWP / Windows (AUMID umumnya mengandung '!' atau format paket)
                         // serta aplikasi sistem yang tidak ada di folder Start Menu biasa
                         var isPackaged = aumid.Contains('!');
-                        output.Add(new InstalledWindowsApp
+                        var appItem = new InstalledWindowsApp
                         {
                             Name = displayName,
                             TargetPath = $"shell:AppsFolder\\{aumid}",
@@ -331,7 +348,15 @@ public sealed class InstalledAppsScannerService
                             Category = isPackaged ? "Windows Apps" : "Windows",
                             TargetKind = LaunchTargetKind.Shortcut,
                             IsStoreApp = isPackaged
-                        });
+                        };
+
+                        lock (sync)
+                        {
+                            if (!cancellationToken.IsCancellationRequested)
+                            {
+                                output.Add(appItem);
+                            }
+                        }
                     }
                     finally
                     {

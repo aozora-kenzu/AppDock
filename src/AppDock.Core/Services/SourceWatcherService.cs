@@ -68,6 +68,7 @@ public sealed class SourceWatcherService : IDisposable
                 };
 
                 watcher.Created += onFsEvent;
+                watcher.Changed += onFsEvent;
                 watcher.Deleted += onFsEvent;
                 watcher.Renamed += onRenamed;
                 watcher.Error += (_, _) => ScheduleDebounce(capturedId);

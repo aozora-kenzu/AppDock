@@ -19,7 +19,10 @@ public sealed class AppUpdateCheckResult
     public string ChecksumDownloadUrl { get; set; } = string.Empty;
     public string Message { get; set; } = string.Empty;
 
-    public bool CanSelfUpdate => UpdateAvailable && !string.IsNullOrWhiteSpace(ExeDownloadUrl);
+    public bool CanSelfUpdate =>
+        UpdateAvailable &&
+        !string.IsNullOrWhiteSpace(ExeDownloadUrl) &&
+        !string.IsNullOrWhiteSpace(ChecksumDownloadUrl);
 }
 
 // Memeriksa versi rilis terbaru AppDock di GitHub Releases, verifikasi SHA-256, dan self-replace Update & Restart tanpa menyentuh data/
@@ -123,6 +126,11 @@ public sealed partial class GitHubUpdateService
             throw new InvalidOperationException("Portable executable download URL was not found in the GitHub release.");
         }
 
+        if (string.IsNullOrWhiteSpace(release.ChecksumDownloadUrl))
+        {
+            throw new InvalidOperationException("SHA-256 checksum asset (.sha256) was not found in the GitHub release. Self-update aborted for integrity protection.");
+        }
+
         Directory.CreateDirectory(updatesDir);
         var safeVersion = Regex.Replace(
             string.IsNullOrWhiteSpace(release.LatestVersion) ? "latest" : release.LatestVersion,
@@ -141,25 +149,22 @@ public sealed partial class GitHubUpdateService
                 await netStream.CopyToAsync(fileStream, cancellationToken).ConfigureAwait(false);
             }
 
-            if (!string.IsNullOrWhiteSpace(release.ChecksumDownloadUrl))
+            progress?.Report("Verifying SHA-256 checksum...");
+            var checksumRaw = await _httpClient.GetStringAsync(release.ChecksumDownloadUrl, cancellationToken).ConfigureAwait(false);
+            var match = Sha256HexRegex().Match(checksumRaw);
+            if (!match.Success)
             {
-                progress?.Report("Verifying SHA-256 checksum...");
-                var checksumRaw = await _httpClient.GetStringAsync(release.ChecksumDownloadUrl, cancellationToken).ConfigureAwait(false);
-                var match = Sha256HexRegex().Match(checksumRaw);
-                if (!match.Success)
-                {
-                    throw new InvalidOperationException("Failed to parse expected SHA-256 checksum from release asset.");
-                }
+                throw new InvalidOperationException("Failed to parse expected SHA-256 checksum from release asset.");
+            }
 
-                var expectedHash = match.Groups[1].Value.ToLowerInvariant();
-                await using var verifyStream = File.OpenRead(stagedPath);
-                var actualBytes = await SHA256.HashDataAsync(verifyStream, cancellationToken).ConfigureAwait(false);
-                var actualHash = Convert.ToHexStringLower(actualBytes);
+            var expectedHash = match.Groups[1].Value.ToLowerInvariant();
+            await using var verifyStream = File.OpenRead(stagedPath);
+            var actualBytes = await SHA256.HashDataAsync(verifyStream, cancellationToken).ConfigureAwait(false);
+            var actualHash = Convert.ToHexStringLower(actualBytes);
 
-                if (!string.Equals(expectedHash, actualHash, StringComparison.OrdinalIgnoreCase))
-                {
-                    throw new InvalidOperationException($"SHA-256 verification failed (expected {expectedHash[..12]}..., got {actualHash[..12]}...).");
-                }
+            if (!string.Equals(expectedHash, actualHash, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException($"SHA-256 verification failed (expected {expectedHash[..12]}..., got {actualHash[..12]}...).");
             }
 
             return stagedPath;
@@ -228,7 +233,7 @@ public sealed partial class GitHubUpdateService
         var scriptContent = BuildSelfReplaceScript(currentPid, currentExePath, stagedExePath);
         File.WriteAllText(scriptPath, scriptContent, Encoding.ASCII);
 
-        Process.Start(new ProcessStartInfo
+        var process = Process.Start(new ProcessStartInfo
         {
             FileName = "cmd.exe",
             Arguments = $"/c \"{scriptPath}\"",
@@ -236,6 +241,11 @@ public sealed partial class GitHubUpdateService
             UseShellExecute = false,
             CreateNoWindow = true
         });
+
+        if (process is null)
+        {
+            throw new InvalidOperationException("Failed to launch the self-replace updater process.");
+        }
     }
 
     internal static bool IsNewerVersion(string currentRaw, string latestRaw)

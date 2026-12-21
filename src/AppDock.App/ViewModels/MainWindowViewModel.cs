@@ -198,6 +198,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
         _log.EntryAdded += OnLogEntryAdded;
         _watcher.SourceChanged += OnWatchedSourceChanged;
+        _storage.CorruptFileDetected += OnCorruptStorageFileDetected;
 
         _searchDebounceTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(65) };
         _searchDebounceTimer.Tick += (_, _) =>
@@ -1001,6 +1002,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
         var entry = existing ?? new AppEntry();
         var oldIcon = entry.CustomIconPath;
+        var oldTarget = entry.TargetPath;
 
         var fallbackName = PortableStorageService.IsWebOrUri(EditAppTargetPath)
             ? EditAppTargetPath
@@ -1024,7 +1026,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             ? LaunchTargetKind.InternetShortcut
             : ShortcutResolverService.ClassifyExtension(entry.TargetPath);
 
-        if (!string.Equals(oldIcon, entry.CustomIconPath, StringComparison.OrdinalIgnoreCase))
+        if (!string.Equals(oldIcon, entry.CustomIconPath, StringComparison.OrdinalIgnoreCase) ||
+            !string.Equals(oldTarget, entry.TargetPath, StringComparison.OrdinalIgnoreCase))
         {
             _iconService.InvalidateEntryIcon(entry);
         }
@@ -1231,7 +1234,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         IsBusyScanning = true;
         try
         {
-            var summary = await Task.Run(() => _catalog.RescanSource(item.Model));
+            var candidates = await Task.Run(() => _catalog.ScanSourceCandidates(item.Model));
+            var summary = _catalog.ApplyRescanCandidates(item.Model, candidates);
+            _iconService.ClearEntryFastCache();
             RefreshUiCollections();
             ShowToast("Source Rescanned", $"'{item.Name}': +{summary.Added} added, {summary.Updated} synced.", AppLogLevel.Success);
         }
@@ -1259,18 +1264,27 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         IsBusyScanning = true;
         try
         {
-            var addedTotal = 0;
-            var syncedTotal = 0;
-            await Task.Run(() =>
+            var enabledSources = _catalog.Sources.Where(static s => s.Enabled).ToList();
+            var scannedResults = await Task.Run(() =>
             {
-                foreach (var src in _catalog.Sources.Where(static s => s.Enabled).ToList())
+                var list = new List<(ScanSource Source, IReadOnlyList<ScanCandidate>? Candidates)>(enabledSources.Count);
+                foreach (var src in enabledSources)
                 {
-                    var s = _catalog.RescanSource(src);
-                    addedTotal += s.Added;
-                    syncedTotal += s.Updated;
+                    list.Add((src, _catalog.ScanSourceCandidates(src)));
                 }
+                return list;
             });
 
+            var addedTotal = 0;
+            var syncedTotal = 0;
+            foreach (var (src, candidates) in scannedResults)
+            {
+                var s = _catalog.ApplyRescanCandidates(src, candidates);
+                addedTotal += s.Added;
+                syncedTotal += s.Updated;
+            }
+
+            _iconService.ClearEntryFastCache();
             RefreshUiCollections();
             if (!silent)
             {
@@ -1409,9 +1423,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             UpdateStatusMessage = "Applying update and restarting...";
             _log.Success("Update", $"Downloaded & verified v{_latestUpdateResult.LatestVersion}. Restarting...");
 
-            // Lepaskan single-instance mutex sebelum meluncurkan updater agar proses baru tidak terblokir
-            Program.ReleaseInstanceGuard();
+            // Luncurkan updater terlebih dahulu; hanya lepaskan single-instance mutex setelah updater dipastikan berjalan
             GitHubUpdateService.LaunchSelfReplaceUpdater(_storage.UpdatesDir, Environment.ProcessId, currentExe, stagedExe);
+            Program.ReleaseInstanceGuard();
             RestartForUpdateRequested?.Invoke();
         }
         catch (Exception ex)
@@ -1528,20 +1542,38 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         });
     }
 
+    private void OnCorruptStorageFileDetected(string filePath, string backupPath, string errorMessage)
+    {
+        var fileName = Path.GetFileName(filePath);
+        var backupName = string.IsNullOrWhiteSpace(backupPath) ? "none" : Path.GetFileName(backupPath);
+        ShowToast(
+            "Corrupt Data Detected",
+            $"'{fileName}' could not be read (backup: {backupName}). Check Logs for details.",
+            AppLogLevel.Warning);
+    }
+
     private void OnWatchedSourceChanged(string sourceId)
     {
-        var src = _catalog.Sources.FirstOrDefault(s => string.Equals(s.Id, sourceId, StringComparison.OrdinalIgnoreCase));
-        if (src is null) return;
+        Dispatcher.UIThread.Post(() => _ = HandleWatchedSourceChangedAsync(sourceId));
+    }
 
-        var summary = _catalog.RescanSource(src);
-        Dispatcher.UIThread.Post(() =>
+    private async Task HandleWatchedSourceChangedAsync(string sourceId)
+    {
+        var src = _catalog.Sources.FirstOrDefault(s => string.Equals(s.Id, sourceId, StringComparison.OrdinalIgnoreCase));
+        if (src is null || !src.Enabled) return;
+
+        var candidates = await Task.Run(() => _catalog.ScanSourceCandidates(src));
+        // Pastikan source masih ada setelah pemindaian disk selesai
+        var currentSrc = _catalog.Sources.FirstOrDefault(s => string.Equals(s.Id, sourceId, StringComparison.OrdinalIgnoreCase));
+        if (currentSrc is null) return;
+
+        var summary = _catalog.ApplyRescanCandidates(currentSrc, candidates);
+        _iconService.ClearEntryFastCache();
+        RefreshUiCollections();
+        if (summary.Added > 0)
         {
-            RefreshUiCollections();
-            if (summary.Added > 0)
-            {
-                ShowToast("Auto-Watch Sync", $"Discovered +{summary.Added} new app(s) in '{src.Name}'.", AppLogLevel.Success);
-            }
-        });
+            ShowToast("Auto-Watch Sync", $"Discovered +{summary.Added} new app(s) in '{currentSrc.Name}'.", AppLogLevel.Success);
+        }
     }
 
     public void Dispose()
@@ -1549,6 +1581,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         _searchDebounceTimer.Stop();
         _log.EntryAdded -= OnLogEntryAdded;
         _watcher.SourceChanged -= OnWatchedSourceChanged;
+        _storage.CorruptFileDetected -= OnCorruptStorageFileDetected;
         _watcher.Dispose();
         Launchpad.Dispose();
         InstalledApps.Dispose();

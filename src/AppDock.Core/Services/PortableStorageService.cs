@@ -16,6 +16,20 @@ public sealed class PortableStorageService
     };
 
     private readonly object _ioGate = new();
+    private readonly HashSet<string> _corruptFiles = new(StringComparer.OrdinalIgnoreCase);
+
+    public event Action<string, string, string>? CorruptFileDetected;
+
+    public bool HasCorruptDataFiles
+    {
+        get
+        {
+            lock (_ioGate)
+            {
+                return _corruptFiles.Count > 0;
+            }
+        }
+    }
 
     public string AppFolderPath { get; }
     public string DataFolderPath { get; }
@@ -171,6 +185,9 @@ public sealed class PortableStorageService
 
     private T? ReadJson<T>(string filePath)
     {
+        string? backupPath = null;
+        string? errorMessage = null;
+
         lock (_ioGate)
         {
             if (!File.Exists(filePath))
@@ -181,12 +198,34 @@ public sealed class PortableStorageService
             try
             {
                 var json = File.ReadAllText(filePath, Encoding.UTF8);
-                return JsonSerializer.Deserialize<T>(json, JsonOptions);
+                var result = JsonSerializer.Deserialize<T>(json, JsonOptions);
+                _corruptFiles.Remove(filePath);
+                return result;
             }
-            catch
+            catch (Exception ex)
             {
-                return default;
+                errorMessage = ex.Message;
+                _corruptFiles.Add(filePath);
+                backupPath = TryCreateCorruptBackup(filePath);
             }
+        }
+
+        CorruptFileDetected?.Invoke(filePath, backupPath ?? string.Empty, errorMessage ?? "Corrupt JSON data.");
+        return default;
+    }
+
+    private static string? TryCreateCorruptBackup(string filePath)
+    {
+        try
+        {
+            var stamp = DateTime.UtcNow.ToString("yyyyMMddHHmmss");
+            var backupPath = $"{filePath}.corrupt.{stamp}.bak";
+            File.Copy(filePath, backupPath, overwrite: true);
+            return backupPath;
+        }
+        catch
+        {
+            return null;
         }
     }
 
@@ -194,11 +233,18 @@ public sealed class PortableStorageService
     {
         lock (_ioGate)
         {
+            // Hindari menimpa file JSON korup dengan koleksi kosong secara otomatis sebelum user menyimpan data baru
+            if (_corruptFiles.Contains(filePath) && value is System.Collections.ICollection { Count: 0 })
+            {
+                return;
+            }
+
             Directory.CreateDirectory(Path.GetDirectoryName(filePath)!);
             var tempPath = $"{filePath}.tmp";
             var json = JsonSerializer.Serialize(value, JsonOptions);
             File.WriteAllText(tempPath, json, new UTF8Encoding(false));
             File.Move(tempPath, filePath, overwrite: true);
+            _corruptFiles.Remove(filePath);
         }
     }
 }
